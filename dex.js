@@ -170,3 +170,197 @@ export function reference(data, old = true) {
         p.abilities.join(', ')
     );
 }
+
+// Schema 2 holds a Gen VII snapshot plus a sparse override for each Alola form.
+const allTypes = new Set(
+    'Normal Fire Water Grass Electric Ice Fighting Poison Ground Flying Psychic Bug Rock Ghost Dragon Dark Steel Fairy'.split(
+        ' ',
+    ),
+);
+function requirePack(test, field) {
+    if (!test) throw Error('Check the Alola pack. Invalid or conflicting ' + field + '.');
+}
+const listOfText = (list, max) =>
+    Array.isArray(list) && list.length <= max && list.every(safe) && new Set(list).size === list.length;
+export const resolved = (r) => ({ ...r.base, ...r.patch });
+export function validate(data) {
+    if (data?.schema === 1) return readPack(data);
+    requirePack(
+        data?.project === 'UBS/UFM' &&
+            data.schema === 2 &&
+            safe(data.edition) &&
+            Array.isArray(data.records) &&
+            data.records.length >= 403 &&
+            data.records.length < 600,
+        'file format',
+    );
+    const forms = new Set(),
+        slugs = new Set(),
+        numbers = new Set(),
+        names = new Set();
+    for (const r of data.records) {
+        requirePack(safe(r?.form) && clean(r.form) && !forms.has(clean(r.form)), 'form name');
+        forms.add(clean(r.form));
+        names.add(r.form);
+        requirePack(
+            safe(r.slug) && /^[a-z0-9-]+$/.test(r.slug) && !slugs.has(r.slug),
+            r.form + ' identifier',
+        );
+        slugs.add(r.slug);
+        requirePack(Number.isInteger(r.number) && r.number >= 0 && r.number <= 403, 'regional number');
+        if (r.number) numbers.add(r.number);
+        requirePack(
+            Array.isArray(r.sources) && r.sources.every((i) => Number.isSafeInteger(i) && i > 0),
+            'source references',
+        );
+        requirePack(
+            listOfText(r.passives, 2) &&
+                (!r.passives.length || safe(r.effect)) &&
+                ['condition', 'note', 'review', 'effect'].every((k) => r[k] === undefined || safe(r[k])),
+            r.form + ' details',
+        );
+        requirePack(
+            r.patch &&
+                typeof r.patch === 'object' &&
+                !Array.isArray(r.patch) &&
+                Object.keys(r.patch).every((k) =>
+                    ['main', 'hidden', 'stats', 'growth', 'evo', 'types'].includes(k),
+                ),
+            r.form + ' patch',
+        );
+        for (const p of [r.base, resolved(r)]) {
+            requirePack(
+                listOfText(p?.types, 2) && p.types.length && p.types.every((t) => allTypes.has(t)),
+                r.form + ' types',
+            );
+            requirePack(
+                Array.isArray(p.stats) &&
+                    p.stats.length === 6 &&
+                    p.stats.every((v) => Number.isInteger(v) && v >= 1 && v <= 255),
+                r.form + ' stats',
+            );
+            requirePack(
+                listOfText(p.main, 3) &&
+                    p.main.length &&
+                    (p.hidden === '' || safe(p.hidden)) &&
+                    !p.main.includes(p.hidden) &&
+                    safe(p.growth),
+                r.form + ' abilities or growth',
+            );
+            requirePack(
+                Array.isArray(p.evo) &&
+                    p.evo.every((e) => Array.isArray(e) && e.length === 2 && e.every(safe)),
+                r.form + ' evolution',
+            );
+        }
+        const p = resolved(r),
+            choices = [...p.main, p.hidden].filter(Boolean);
+        if (r.passives.length > 1 || r.byMain !== undefined) {
+            requirePack(
+                r.byMain &&
+                    typeof r.byMain === 'object' &&
+                    Object.keys(r.byMain).length === choices.length &&
+                    choices.every((a) => Object.hasOwn(r.byMain, a) && r.passives.includes(r.byMain[a])),
+                r.form + ' passive branches',
+            );
+        }
+        if (r.passives.some((a) => choices.includes(a)) && !r.review)
+            r.review =
+                'One main ability repeats the fixed passive. Check the assignment before combining their effects.';
+    }
+    requirePack(numbers.size === 403, 'regional coverage');
+    for (const r of data.records)
+        for (const p of [r.base, resolved(r)])
+            requirePack(
+                p.evo.every(([n]) => n !== r.form && names.has(n)),
+                r.form + ' evolution target',
+            );
+    return data;
+}
+export const bst = (p) => p.stats.reduce((a, b) => a + b, 0);
+export function matchAlola(rows, input, options = 'search') {
+    const q = clean(input);
+    if (!q) return rows;
+    if (options === 'holders') return passives(rows, q, 'holders');
+    if (/^\d+$/.test(q)) return rows.filter((r) => r.number && Number(q) === Number(r.number));
+    const names = (r) =>
+        [
+            clean(r.form),
+            shift(clean(r.form)),
+            clean(r.slug),
+            ...(r.form === 'Decidueye' ? ['alolan decidueye'] : []),
+        ].filter(Boolean);
+    const exactRows = rows.filter((r) => names(r).includes(q));
+    if (options === 'form') {
+        if (exactRows.length) return exactRows;
+        return rows.filter(
+            (r) => ['lycanroc', 'wishiwashi', 'oricorio'].includes(q) && clean(r.form).startsWith(q + ' '),
+        );
+    }
+    const other = rows.filter((r) => {
+        const p = resolved(r);
+        return (
+            !exactRows.includes(r) &&
+            [...names(r), ...(p.types ?? []), ...(p.main ?? []), p.hidden, ...r.passives].some((v) =>
+                clean(v).includes(q),
+            )
+        );
+    });
+    return [...exactRows, ...other];
+}
+export const evoLabel = (pair) => pair[0] + ' · ' + pair[1];
+export function alolaLine(r) {
+    if (!r.base) return summary([r]);
+    const p = resolved(r);
+    return [
+        'UBS/UFM',
+        r.form,
+        p.types.join('/'),
+        p.stats.join('/') + ' (BST ' + bst(p) + ')',
+        'Main ' + p.main.join(' or ') + (p.hidden ? ' · HA ' + p.hidden : ''),
+        'Passive ' + (label(r) || 'none assigned'),
+        p.growth + ' growth',
+        ...p.evo.map(evoLabel),
+        r.review || '',
+    ]
+        .filter(Boolean)
+        .join(' · ');
+}
+export function auditBook(book, rows) {
+    if (!book?.entries || !String(book.name).startsWith('UBS_UFM_Base_2_2'))
+        throw Error('Select the UBS/UFM 2.2 World Info JSON.');
+    const issues = [],
+        seen = new Set();
+    for (const e of Object.values(book.entries)) {
+        if (e.disable || !Number.isInteger(e.uid) || e.uid < 9950001 || e.uid > 9950218) continue;
+        if (seen.has(e.uid)) issues.push('Duplicate UID ' + e.uid);
+        seen.add(e.uid);
+        const candidates = rows.filter((r) => r.sources.includes(e.uid) && r.passives.length);
+        if (e.uid === 9950218) {
+            if (
+                !e.content.includes('Midday alone has Hyper Cutter') ||
+                !e.content.includes('Midnight and Dusk retain Inner Focus')
+            )
+                issues.push('Check Lycanroc’s three forms.');
+            continue;
+        }
+        const m = e.content.match(
+            /^\[UBS\/UFM \| ALOLA #(\d+) \| APPROVED\]\r?\nExact form: (.+?)\. Fixed passive: ([^.]+)\./,
+        );
+        if (!m) {
+            issues.push('Check header for UID ' + e.uid);
+            continue;
+        }
+        const row = candidates.find(
+            (r) => r.number === Number(m[1]) && (r.form === m[2] || r.form.startsWith(m[2] + ' ')),
+        );
+        if (!row) {
+            issues.push('Form mismatch for ' + m[2]);
+            continue;
+        }
+        const expected = row.passives.join(' or ') + (row.condition ? ' (' + row.condition + ')' : '');
+        if (expected !== m[3]) issues.push(m[2] + ' · pack ' + expected + ' / book ' + m[3]);
+    }
+    for (let i = 9950001; i <= 9950218; i++) if (!seen.has(i)) issues.push('Missing or disabled UID ' + i);
+    return issues;
+}

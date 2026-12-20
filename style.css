@@ -263,3 +263,138 @@ dialog.mve02 [hidden] {
 .mve02 .mv-note {
     font-size: 0.91rem;
 }
+.mve02 .mv-profile > * + * {
+    margin-top: 12px;
+}
+.mve02 .mv-chips {
+    display: flex;
+    gap: 5px;
+}
+.mve02 .mv-chips button {
+    padding: 6px 3px;
+    font-size: 13px;
+    flex: auto;
+    min-height: 39px;
+}
+.mve02 .mv-num {
+    font:
+        12px ui-monospace,
+        monospace;
+    color: #afc6d3;
+}
+.mve02 button.mv-species {
+    display: grid;
+    grid-template-columns: 36px 1fr 26% 10px;
+    text-align: left;
+    align-items: center;
+    gap: 7px;
+    width: 100%;
+    padding: 11px 0;
+    border: none;
+    border-top: 1px solid var(--edge);
+    border-radius: 0;
+    background: transparent;
+}
+.mve02 button.mv-species:hover,
+.mve02 button.mv-species:active {
+    background: var(--panel);
+}
+.mve02 .mv-species small,
+.mve02 .mv-evolve small {
+    display: block;
+    margin-top: 4px;
+    font-size: 13px;
+    font-weight: 450;
+}
+.mve02 .mv-species span small,
+.mve02 .mv-up,
+.mve02 .mv-go {
+    color: var(--sea);
+}
+.mve02 .mv-species .mv-typing {
+    text-align: right;
+    font-size: 12px;
+    color: #c6d7e0;
+}
+.mve02 .mv-pair {
+    display: grid;
+    grid-template-columns: 24% 1fr;
+    gap: 6px;
+    align-items: baseline;
+}
+.mve02 .mv-evolve {
+    width: 100%;
+    display: block;
+    text-align: left;
+    margin-top: 6px;
+}
+.mve02 .mv-sort {
+    font-size: 13px;
+    color: var(--sea);
+    border: none;
+    min-height: 36px;
+    padding: 6px;
+    background: none;
+}
+.mve02 .mv-list {
+    margin-top: 4px;
+}
+.mve02 .mv-profile select {
+    width: 100%;
+    background: #0d2231;
+    color: var(--ink);
+    font-size: 16px;
+    min-height: 43px;
+    border: 1px solid var(--edge);
+    padding: 5px;
+    border-radius: 8px;
+}
+.mve02 .mv-profile table {
+    border-collapse: collapse;
+    width: 100%;
+    font-size: 14px;
+    table-layout: fixed;
+}
+.mve02 .mv-profile td,
+.mve02 .mv-profile th {
+    padding: 7px 4px;
+    text-align: left;
+    border-bottom: 1px solid var(--edge);
+    vertical-align: top;
+}
+.mve02 .mv-profile th:first-child {
+    width: 25%;
+}
+.mve02 .mv-profile tr:first-child th {
+    background: var(--panel);
+}
+.mve02 .mv-profile .mv-review,
+.mve02 .mv-warn {
+    color: #ffd585;
+}
+.mve02 .mv-profile .mv-review {
+    padding: 9px 13px;
+    border-left: 3px solid #ffd585;
+    background: #332e22;
+}
+.mve02 .mv-profile details p:last-child {
+    padding-bottom: 13px;
+}
+.mve02 .mv-profile > button {
+    width: 100%;
+}
+@media (max-width: 355px) {
+    .mve02 .mv-chips button {
+        font-size: 12px;
+    }
+    .mve02 button.mv-species {
+        grid-template-columns: 31px 1fr 23% 9px;
+        gap: 4px;
+    }
+    .mve02 .mv-profile table {
+        font-size: 13px;
+    }
+}
+.mve02 .mv-species span small.mv-stage {
+    color: var(--muted);
+}
