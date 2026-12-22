@@ -725,7 +725,7 @@ function show(tab = 'alola', term = '', filter = 'search') {
             );
             if (plan.skipped.length) result.append(note('Outside the limit · ' + plan.skipped.join(', ')));
             found.replaceChildren();
-            if (key && query && prefs.pins.length < 3) {
+            if (key && query && prefs.pins.length < 6) {
                 const q = clean(query);
                 const options = [...idx.names.keys()].filter(
                     (n) => !prefs.pins.includes(n) && clean(n).includes(q),
