@@ -1,7 +1,7 @@
 import { clean, resolved } from './dex.js';
 
 export const slot = 'mve_ubsufm_reference';
-const bytes = (s) => new TextEncoder().encode(s).length;
+const tokens = (s) => (s ? Math.ceil(new TextEncoder().encode(s).length / 4) : 0);
 const header =
     '[UBS/UFM reference only. Use the exact current form. Choose one main; fixed passive is separate. Add eligible offense bonuses once. No grants or actions. Base HP/Atk/Def/SpA/SpD/Spe.]';
 const prefix = new Set(
@@ -139,9 +139,15 @@ export function mentions(idx, text) {
     }
     return result;
 }
+
+export function maxTokens(maxContext = 0) {
+    return maxContext > 0 ? Math.max(1, Math.floor(maxContext / 2)) : 0;
+}
+
 export function build(pack, chat, prefs, maxContext = 0) {
     const idx = registry(pack);
-    const budget = Math.min(prefs.limit, maxContext > 0 ? Math.floor(maxContext / 2) : prefs.limit);
+    const cap = maxTokens(maxContext);
+    const budget = cap > 0 ? Math.min(prefs.limit, cap) : prefs.limit;
     const result = { text: '', used: [], skipped: [], size: 0, budget };
     if (!idx) return result;
     const candidates = new Set(prefs.pins);
@@ -157,12 +163,12 @@ export function build(pack, chat, prefs, maxContext = 0) {
         const row = idx.names.get(name);
         if (!row) continue;
         let included = false;
-        if (result.used.length < 4)
+        if (result.used.length < 6)
             for (const detailed of [true, false]) {
                 const profile = line(row, detailed);
                 if (!profile) continue;
                 const proposal = (result.text || header) + '\n' + profile;
-                const size = bytes(proposal);
+                const size = tokens(proposal);
                 if (size > budget) continue;
                 result.text = proposal;
                 result.size = size;
@@ -174,6 +180,7 @@ export function build(pack, chat, prefs, maxContext = 0) {
     }
     return result;
 }
+
 export function scope(ctx) {
     const id = ctx.chatId ?? ctx.getCurrentChatId?.();
     const owner = ctx.groupId
@@ -181,6 +188,7 @@ export function scope(ctx) {
         : ['character', ctx.characters?.[ctx.characterId]?.avatar];
     return id && owner[1] ? 'MVE.context.5.' + JSON.stringify([...owner, id]) : null;
 }
+
 export function settings(ctx, pack) {
     const key = scope(ctx);
     let data;
@@ -191,16 +199,20 @@ export function settings(ctx, pack) {
     }
     const pins = Array.isArray(data?.pins) ? data.pins : [];
     const idx = registry(pack);
+    const rawLimit = Number(data?.limit);
+    const limit = Number.isFinite(rawLimit) && rawLimit >= 1 ? Math.floor(rawLimit) : 300;
     return {
         enabled: data?.enabled === true && !!idx,
         depth: [0, 1, 2, 4].includes(data?.depth) ? data.depth : 2,
-        limit: [600, 1100, 1800].includes(data?.limit) ? data.limit : 1100,
+        limit,
         pins: [...new Set(pins.filter((n) => idx?.names.has(n)))].slice(0, 3),
     };
 }
+
 export function clear(ctx) {
     if (ctx.extensionPrompts?.[slot]) delete ctx.extensionPrompts[slot];
 }
+
 export function install(getContext, getPack) {
     const ctx = getContext();
     const events = ctx.eventTypes || ctx.event_types;
