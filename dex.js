@@ -268,6 +268,8 @@ export function validate(data) {
             r.review =
                 'One main ability repeats the fixed passive. Check the assignment before combining their effects.';
     }
+    if (data.special !== undefined || ['Alola 0.4', 'Alola 0.4.1', 'Alola 0.5'].includes(data.edition))
+        validateSpecial(data.special);
     requirePack(numbers.size === 403, 'regional coverage');
     for (const r of data.records)
         for (const p of [r.base, resolved(r)])
@@ -275,8 +277,83 @@ export function validate(data) {
                 p.evo.every(([n]) => n !== r.form && names.has(n)),
                 r.form + ' evolution target',
             );
+    if (['Alola 0.4.1', 'Alola 0.5'].includes(data.edition)) {
+        const sites = data.records.filter((r) => r.habitat);
+        requirePack(
+            sites.length === 28 && new Set(sites.map((r) => r.habitat.uid)).size === 28,
+            '28 distinct habitats',
+        );
+        for (const r of sites) {
+            const h = r.habitat;
+            requirePack(
+                h.mon === r.form &&
+                    h.rate === 5 &&
+                    Number.isSafeInteger(h.uid) &&
+                    r.sources.includes(h.uid) &&
+                    [h.place, h.method, h.level, h.target, h.island].every(safe) &&
+                    (h.redux === undefined || typeof h.redux === 'boolean'),
+                'habitat for ' + r.form,
+            );
+        }
+        for (const r of data.special.filter((r) => r.group === 'Mega')) {
+            requirePack(
+                ['NPC', 'Player', 'Pending', 'Archive'].includes(r.bucket) &&
+                    r.focus === (r.bucket !== 'Archive') &&
+                    (r.bucket !== 'Player' || (safe(r.stone) && r.passive !== 'Pending')),
+                'Mega access',
+            );
+        }
+    }
+    for (const r of [...data.records, ...(data.special ?? [])])
+        requirePack(r.proposal === undefined || safe(r.proposal), 'review note');
+    if (data.edition === 'Alola 0.5') {
+        requirePack(Array.isArray(data.localForms) && data.localForms.length === 2, 'local forms');
+        for (const r of data.localForms) {
+            requirePack(
+                ['Alolan Elgyem', 'Alolan Beheeyem'].includes(r.form) &&
+                    !names.has(r.form) &&
+                    [r.main, r.types, r.passive].every(safe) &&
+                    (r.stats === null ||
+                        (Array.isArray(r.stats) &&
+                            r.stats.length === 6 &&
+                            r.stats.every(Number.isSafeInteger))),
+                'Alolan profile',
+            );
+            names.add(r.form);
+        }
+        for (const r of [...data.localForms, ...data.special, ...data.records])
+            requirePack(r.mechanic === undefined || safe(r.mechanic), 'mechanic');
+    }
     return data;
 }
+export function habitats(rows, query) {
+    const q = clean(query);
+    const sites = rows.map((r) => r.habitat).filter(Boolean);
+    const exact = sites.filter((h) => [h.place, h.target, h.mon, h.island].some((x) => clean(x) === q));
+    return (
+        exact.length
+            ? exact
+            : sites.filter((h) =>
+                  [h.place, h.target, h.mon, h.island, h.method].some((x) => clean(x).includes(q)),
+              )
+    ).sort((a, b) => a.uid - b.uid);
+}
+export const habitatLine = (h) =>
+    h.island +
+    ' · ' +
+    h.place +
+    ' · ' +
+    h.method +
+    ' · ' +
+    h.mon +
+    ' ' +
+    h.rate +
+    '% · Lv' +
+    h.level +
+    ' · Both versions, day/night' +
+    (h.redux ? ' · After Flying Trial 4% ordinary + 1% Redux' : '') +
+    ' · UID ' +
+    h.uid;
 export const bst = (p) => p.stats.reduce((a, b) => a + b, 0);
 export function matchAlola(rows, input, options = 'search') {
     const q = clean(input);
@@ -288,6 +365,7 @@ export function matchAlola(rows, input, options = 'search') {
             clean(r.form),
             shift(clean(r.form)),
             clean(r.slug),
+            ...(r.form.startsWith('Kantonian ') ? [clean(r.form.slice(10))] : []),
             ...(r.form === 'Decidueye' ? ['alolan decidueye'] : []),
         ].filter(Boolean);
     const exactRows = rows.filter((r) => names(r).includes(q));
@@ -345,7 +423,7 @@ export function auditBook(book, rows) {
             continue;
         }
         const m = e.content.match(
-            /^\[UBS\/UFM \| ALOLA #(\d+) \| APPROVED\]\r?\nExact form: (.+?)\. Fixed passive: ([^.]+)\./,
+            /^\[UBS\/UFM \| ALOLA #(\d+) \| APPROVED\]\r?\nExact form: (.+?)\. (?:Choose one[^\n]*?)?Fixed passive: ([^.]+)\./,
         );
         if (!m) {
             issues.push('Check header for UID ' + e.uid);
@@ -362,5 +440,97 @@ export function auditBook(book, rows) {
         if (expected !== m[3]) issues.push(m[2] + ' · pack ' + expected + ' / book ' + m[3]);
     }
     for (let i = 9950001; i <= 9950218; i++) if (!seen.has(i)) issues.push('Missing or disabled UID ' + i);
+    for (const { habitat: h } of rows.filter((r) => r.habitat)) {
+        const entry = book.entries[h.uid];
+        if (
+            !entry ||
+            entry.disable ||
+            !entry.content?.includes('0.4.1') ||
+            !entry.content?.includes(h.mon + ' ') ||
+            !book.entries[9982001]?.content?.includes(
+                h.place + ' · ' + h.mon + ' · ' + h.method + ' · Lv' + h.level + ' · UID' + h.uid,
+            )
+        )
+            issues.push('Check habitat UID ' + h.uid + ' for ' + h.mon);
+    }
     return issues;
+}
+
+export const groups = ['Redux', 'Mega', 'Totem', 'Partner', 'Venerated'];
+function validateSpecial(special) {
+    requirePack(Array.isArray(special) && special.length > 0 && special.length < 1000, 'special profiles');
+    const names = new Set();
+    for (const r of special) {
+        requirePack(
+            groups.includes(r?.group) &&
+                [r.form, r.origin, r.types, r.main, r.passive, r.status].every(safe) &&
+                typeof r.focus === 'boolean' &&
+                typeof r.regional === 'boolean' &&
+                (r.local === undefined || (Number.isSafeInteger(r.local) && r.local > 0)) &&
+                Number.isSafeInteger(r.source) &&
+                r.source >= 0 &&
+                [r.stone, r.note].every((x) => x === undefined || safe(x)),
+            'special profile',
+        );
+        const key = clean(r.form);
+        requirePack(key && !names.has(key), 'special name');
+        names.add(key);
+        requirePack(
+            r.types === 'Unspecified' ||
+                (r.types.split('/').length <= 2 && r.types.split('/').every((t) => allTypes.has(t))),
+            'special types',
+        );
+        requirePack(
+            r.stats === null ||
+                (Array.isArray(r.stats) &&
+                    r.stats.length === 6 &&
+                    r.stats.every((n) => Number.isInteger(n) && n > 0 && n <= 255)),
+            'special stats',
+        );
+    }
+}
+export const coreForm = (r) => r.focus;
+export function findSpecial(rows, term, exactOnly = false) {
+    const q = clean(term);
+    if (exactOnly)
+        return q
+            ? rows.filter((r) =>
+                  [clean(r.form), ...(r.group === 'Mega' ? [] : [clean(r.group + ' ' + r.origin)])].includes(
+                      q,
+                  ),
+              )
+            : [];
+    const words = q.split(' ');
+    return rows.filter((r) => {
+        const index = clean(
+            [
+                r.form,
+                r.group,
+                r.origin,
+                r.types,
+                r.stone,
+                r.main,
+                r.passive,
+                r.status,
+                r.source,
+                r.local,
+            ].join(' '),
+        ).split(' ');
+        return words.every((w) => index.some((x) => x.startsWith(w)));
+    });
+}
+export function specialLine(r) {
+    return [
+        r.form,
+        r.types,
+        r.stats ? r.stats.join('/') + ' (' + bst(r) + ' BST)' : 'Stats pending',
+        'Main ' + r.main,
+        'Passive ' + r.passive,
+        r.stone,
+        r.status,
+        r.note,
+        'UID ' + r.source,
+    ]
+        .filter(Boolean)
+        .join(' · ');
 }

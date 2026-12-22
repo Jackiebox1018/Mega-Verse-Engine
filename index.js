@@ -1,4 +1,12 @@
+import { build, clear, settings, scope, registry, install } from './context.js';
 import {
+    clean,
+    habitats,
+    habitatLine,
+    coreForm,
+    groups,
+    findSpecial,
+    specialLine,
     makeCatalog,
     findForms,
     exact,
@@ -19,7 +27,10 @@ import { cachedIds, loadForm, clearCache } from './storage.js';
 
 const ctx = () => globalThis.SillyTavern.getContext();
 const legacyKey = 'MVE.Alola.1',
-    packKey = 'MVE.Alola.2';
+    previousKey = 'MVE.Alola.2',
+    fourKey = 'MVE.Alola.4',
+    oldKey = 'MVE.Alola.41',
+    packKey = 'MVE.Alola.5';
 let indexPromise, dialog;
 function catalog() {
     return (indexPromise ??= fetch(new URL('./catalog.json', import.meta.url))
@@ -33,10 +44,20 @@ function catalog() {
             throw Error('Check that catalog.json is in the repository root, then reload.');
         }));
 }
-function pack() {
-    const text = ctx().accountStorage.getItem(packKey) || ctx().accountStorage.getItem(legacyKey);
-    return text ? validate(JSON.parse(text)).records : [];
+const activeKey = () =>
+    [packKey, oldKey, fourKey, previousKey, legacyKey].find((k) => ctx().accountStorage.getItem(k));
+let cachedPack, cachedText;
+function database() {
+    const key = activeKey();
+    if (!key) return null;
+    const raw = ctx().accountStorage.getItem(key);
+    if (cachedText !== raw) {
+        cachedPack = validate(JSON.parse(raw));
+        cachedText = raw;
+    }
+    return cachedPack;
 }
+const pack = () => database()?.records ?? [];
 function make(tag, text, cls) {
     const n = document.createElement(tag);
     if (text != null) n.textContent = text;
@@ -56,7 +77,7 @@ function show(tab = 'alola', term = '', filter = 'search') {
     box.setAttribute('aria-label', 'Mega-Verse Engine');
     const head = make('header'),
         brand = make('div');
-    brand.append(make('small', 'MVE   /   0.3'), make('h2', 'Mega-Verse Dex'));
+    brand.append(make('small', 'MVE   /   0.5'), make('h2', 'Mega-Verse Dex'));
     head.append(
         brand,
         button('Close', () => box.close(), 'mv-quiet'),
@@ -81,10 +102,15 @@ function show(tab = 'alola', term = '', filter = 'search') {
         return ++epoch;
     };
     const current = (id) => box.open && id === epoch;
-    const fail = (e) => start(note(e.message));
+    const fail = (e) => {
+        start(note(e.message));
+        return '';
+    };
     const modes = [
         ['alola', 'UBS/UFM'],
+        ['forms', 'Forms'],
         ['canon', 'PokéAPI'],
+        ['context', 'Context'],
         ['saved', 'Storage'],
     ];
     function select(next, value = '', kind = 'search') {
@@ -97,10 +123,22 @@ function show(tab = 'alola', term = '', filter = 'search') {
                 return b;
             }),
         );
-        search.hidden = tab === 'saved';
-        search.placeholder = tab === 'canon' ? 'Name, form or PokéAPI ID' : 'Search forms or passives';
+        search.hidden = tab === 'saved' || tab === 'context';
+        search.placeholder =
+            tab === 'forms'
+                ? 'Name, ability, stone or UID'
+                : tab === 'canon'
+                  ? 'Name, form or PokéAPI ID'
+                  : 'Search forms or passives';
         search.setAttribute('aria-label', search.placeholder);
         search.value = value;
+        if (tab === 'forms') {
+            category = 'All';
+            access = 'Any';
+            expanded = !!value;
+            return forms(!!value);
+        }
+        if (tab === 'context') return contextPanel();
         if (tab === 'saved') return storage();
         if (tab === 'alola') {
             mode = 'All';
@@ -122,7 +160,7 @@ function show(tab = 'alola', term = '', filter = 'search') {
         if (!rows.length) {
             start(
                 make('h3', 'Add your Alola Dex'),
-                note('Choose the UBS/UFM 0.3 JSON in Storage. Your old 0.2 passive pack also works.'),
+                note('Choose the UBS/UFM 0.5 JSON in Storage. Your old 0.2 passive pack also works.'),
                 button('Open storage', () => select('saved'), 'mv-action'),
             );
             return '';
@@ -140,11 +178,18 @@ function show(tab = 'alola', term = '', filter = 'search') {
             All: (r) => true,
             Changes: hasChanges,
             Passives: (r) => r.passives.length,
-            Review: (r) => !!r.review,
+            Review: (r) => !!r.review || !!r.proposal,
         };
-        if (!full) mode = 'All';
+        if (rows.some((r) => r.habitat)) options.Habitats = (r) => !!r.habitat;
+        if (!full || !options[mode]) mode = 'All';
+        if (mode === 'Habitats') {
+            search.placeholder = 'Pokémon, island or route';
+            search.setAttribute('aria-label', search.placeholder);
+            const sites = habitats(rows, q);
+            found = sites.map((h) => rows.find((r) => r.habitat === h));
+        }
         found = found.filter(options[mode]);
-        if (!q || !best.length)
+        if (mode !== 'Habitats' && (!q || !best.length))
             found.sort((a, b) =>
                 sort === 'Dex' && full ? (a.number || 999) - (b.number || 999) : a.form.localeCompare(b.form),
             );
@@ -166,20 +211,22 @@ function show(tab = 'alola', term = '', filter = 'search') {
             body.append(controls);
         } else
             body.append(
-                note('0.2 passive view. Import the 0.3 pack to add stats, evolutions and comparisons.'),
+                note('0.2 passive view. Import the 0.5 pack to add stats, evolutions and comparisons.'),
             );
         const line = make('div', null, 'mv-split');
         line.append(
             make(
                 'small',
-                found.length +
-                    ' / ' +
-                    rows.length +
-                    ' forms' +
-                    (filter === 'holders' ? ' · Passive only' : ''),
+                mode === 'Habitats'
+                    ? found.length + ' / 28 habitats · Both versions · Day and night'
+                    : found.length +
+                          ' / ' +
+                          rows.length +
+                          ' forms' +
+                          (filter === 'holders' ? ' · Passive only' : ''),
             ),
         );
-        if (full)
+        if (full && mode !== 'Habitats')
             line.append(
                 button(
                     sort === 'Dex' ? 'Sort A–Z' : 'Sort by #',
@@ -204,14 +251,32 @@ function show(tab = 'alola', term = '', filter = 'search') {
                     : p.evo?.length > 1
                       ? p.evo.length + ' branches'
                       : 'No active passive';
-            info.append(make('strong', row.form), make('small', sub || stage, sub ? '' : 'mv-stage'));
+            if (mode === 'Habitats') {
+                const h = row.habitat;
+                info.append(
+                    make('strong', h.mon + ' · ' + h.place),
+                    make('small', h.method + ' · Lv' + h.level),
+                );
+            } else if (mode === 'Review' && row.proposal)
+                info.append(
+                    make('strong', row.form),
+                    make('small', 'Proposed · ' + row.proposal.split(' · ')[0]),
+                );
+            else info.append(make('strong', row.form), make('small', sub || stage, sub ? '' : 'mv-stage'));
             const num = make(
                 'span',
-                row.number ? '#' + String(row.number).padStart(3, '0') : full ? 'EX' : '',
+                mode === 'Habitats'
+                    ? '5%'
+                    : row.number
+                      ? '#' + String(row.number).padStart(3, '0')
+                      : full
+                        ? 'EX'
+                        : '',
                 'mv-num',
             );
             b.append(num, info);
-            if (full) b.append(make('small', p.types.join(' / '), 'mv-typing'));
+            if (mode === 'Habitats') b.classList.add('mv-site');
+            else if (full) b.append(make('small', p.types.join(' / '), 'mv-typing'));
             b.append(make('span', row.review ? '!' : '›', row.review ? 'mv-warn' : 'mv-go'));
             list.append(b);
         }
@@ -317,6 +382,7 @@ function show(tab = 'alola', term = '', filter = 'search') {
                 box.append(passive);
                 if (r.note) box.append(note(r.note));
             }
+            if (r.proposal) box.append(make('p', 'Proposed only · ' + r.proposal, 'mv-review'));
             if (r.review) box.append(make('p', r.review, 'mv-review'));
             const before = rows.flatMap((x) =>
                 resolved(x)
@@ -343,6 +409,20 @@ function show(tab = 'alola', term = '', filter = 'search') {
                     box.append(btn);
                 }
             }
+            if (
+                database()?.special?.some(
+                    (x) =>
+                        x.origin.split(' / ').includes(r.form) ||
+                        (x.origin === 'Wishiwashi' && r.form.startsWith('Wishiwashi')),
+                )
+            )
+                box.append(
+                    button(
+                        'Browse related forms',
+                        () => select('forms', r.form.split('Wishiwashi ')[0] || 'Wishiwashi'),
+                        'mv-quiet',
+                    ),
+                );
             box.append(button('Open PokéAPI learnset', () => select('canon', r.slug), 'mv-quiet'));
             const foot = make('details');
             foot.append(
@@ -360,6 +440,343 @@ function show(tab = 'alola', term = '', filter = 'search') {
         draw(false);
         return r.passives.length ? summary([r]) : '';
     }
+
+    let access = 'Any',
+        category = 'All',
+        expanded = false;
+    function forms(openExact = false, offset = 0) {
+        search.hidden = false;
+        let rows;
+        try {
+            rows = database()?.special;
+        } catch (e) {
+            return fail(e);
+        }
+        if (!rows?.length)
+            return void start(
+                make('h3', 'Special forms'),
+                note(
+                    'Import the Alola 0.5 pack to unlock this tab. Your existing profiles are still available.',
+                ),
+                button('Open storage', () => select('saved'), 'mv-action'),
+            );
+        const hits = findSpecial(rows, search.value);
+        const scoped = expanded ? hits : hits.filter(coreForm);
+        const audited = rows.some((r) => r.bucket);
+        const mega = audited && category === 'Mega';
+        const countMega = (list) => new Set(list.map((r) => r.form.split(' ·')[0])).size;
+        const filtered = scoped.filter(
+            (r) =>
+                (category === 'All' || r.group === category) &&
+                (!mega || access === 'Any' || r.bucket === access),
+        );
+        const exact = findSpecial(filtered, search.value, true);
+        if (openExact && exact.length === 1) return formCard(exact[0], offset);
+        const modes = make('div', null, 'mv-quick'),
+            buttons = make('div', null, 'mv-cats');
+        function choice(text, active, fn) {
+            const b = button(text, fn);
+            b.setAttribute('aria-pressed', String(active));
+            return b;
+        }
+        modes.append(
+            choice('Alola · ' + rows.filter(coreForm).length, !expanded, () => {
+                expanded = false;
+                access = 'Any';
+                forms();
+            }),
+            choice('Full index · ' + rows.length, expanded, () => {
+                expanded = true;
+                forms();
+            }),
+        );
+        for (const name of ['All', ...groups]) {
+            const count =
+                name === 'Mega' && audited
+                    ? countMega(scoped.filter((r) => r.group === 'Mega'))
+                    : name === 'All'
+                      ? scoped.length
+                      : scoped.filter((r) => r.group === name).length;
+            buttons.append(
+                choice(name + ' ' + count, category === name, () => {
+                    category = name;
+                    access = 'Any';
+                    forms();
+                }),
+            );
+        }
+        start(modes, buttons);
+        const hints = {
+            All: expanded
+                ? 'Includes inherited and provisional records. Check availability separately.'
+                : 'Regional matches and named campaign cases. Includes conditional profiles.',
+            Redux: 'Wild replacement needs an eligible slot after the Flying Trial. Dedicated slots use their own rates.',
+            Mega: 'Stone listings are conditional. Redux Megas need a separate compatibility ruling.',
+            Totem: 'Boss spoilers · One Normal Trial boss per version. Resident Totems and size-only gifts are excluded.',
+            Partner: 'Animanga uses the bonded Pichu line. Ilima has Partner Eevee.',
+            Venerated: 'Each guardian has a separate profile for its Venerated form.',
+        };
+        if (mega) {
+            const choices = make('div', null, 'mv-chips');
+            for (const key of ['Any', 'Player', 'NPC', 'Pending', ...(expanded ? ['Archive'] : [])]) {
+                const count = countMega(
+                    scoped.filter((r) => r.group === 'Mega' && (key === 'Any' || r.bucket === key)),
+                );
+                choices.append(
+                    choice(key + ' ' + count, access === key, () => {
+                        access = key;
+                        forms();
+                    }),
+                );
+            }
+            body.append(
+                choices,
+                note(
+                    countMega(filtered) +
+                        ' Mega names · ' +
+                        filtered.length +
+                        ' builds. Player includes version, trade and playtest cases.',
+                ),
+            );
+        } else body.append(note(hints[category]));
+        if (!filtered.length) body.append(note('No matches. Try All or a shorter search.'));
+        if (!expanded && search.value && hits.length > scoped.length)
+            body.append(
+                button(
+                    'Show ' + (hits.length - scoped.length) + ' more in full index',
+                    () => {
+                        expanded = true;
+                        category = 'All';
+                        access = 'Any';
+                        forms();
+                    },
+                    'mv-quiet',
+                ),
+            );
+        const list = make('div', null, 'mv-list');
+        for (const r of filtered) {
+            const b = button('', () => formCard(r, body.scrollTop), 'mv-special');
+            const left = make('span', r.form);
+            left.append(make('small', r.status + ' · ' + r.types));
+            b.append(left, make('span', '›', 'mv-go'));
+            list.append(b);
+        }
+        body.append(list);
+        body.scrollTop = offset;
+    }
+    function formCard(r, offset) {
+        search.blur();
+        search.hidden = true;
+        const top = make('div', null, 'mv-split');
+        top.append(
+            button('‹ Forms', () => forms(false, offset), 'mv-quiet'),
+            make('small', r.group.toUpperCase() + ' / ' + r.status),
+        );
+        const card = make('article'),
+            line = make('div', null, 'mv-split');
+        line.append(make('h3', r.types), make('b', r.stats ? 'BST ' + bst(r) : 'Stats pending'));
+        card.append(line);
+        if (r.stats) {
+            const grid = make('div', null, 'mv-grid');
+            r.stats.forEach((v, i) => {
+                const cell = make('div');
+                cell.append(make('small', statNames[i]), make('b', v));
+                grid.append(cell);
+            });
+            card.append(grid);
+        }
+        for (const [label, value] of [
+            ['Origin', r.origin],
+            ['Main', r.main],
+            ['Passive', r.passive],
+            ['Method', r.stone],
+        ]) {
+            if (!value) continue;
+            const pair = make('div', null, 'mv-pair');
+            pair.append(make('small', label), make(label === 'Passive' ? 'b' : 'span', value));
+            card.append(pair);
+        }
+        start(top, make('h2', r.form), card);
+        if (r.mechanic) body.append(note(r.mechanic));
+        if (r.note) body.append(note(r.note));
+        if (r.proposal) body.append(make('p', 'Proposed only · ' + r.proposal, 'mv-review'));
+        const guide = {
+            Mega: r.stone
+                ? 'Requires campaign eligibility and the Mega Ring after Guzma. Disabled in Totem battles.'
+                : 'Conditional Redux Mega. Do not assign an ordinary stone automatically.',
+            Totem: 'Trial battle only. No Mega Evolution on either side. Owned Totem-sized Pokémon use ordinary abilities.',
+            Venerated: 'Use the attuned idol to switch forms. Keep Deity abilities separate.',
+            Redux: r.regional
+                ? 'Check the exact habitat and the Flying Trial gate before a wild replacement.'
+                : 'Shared reference outside the regional Dex. No encounter implied.',
+            Partner:
+                r.status === 'Animanga'
+                    ? 'Bonded line. Partner Mega drafts are excluded.'
+                    : r.local
+                      ? 'Trainer-specific record. No gift implied.'
+                      : 'Shared Partner reference. No Alola gift implied.',
+        };
+        if (r.bucket === 'Player')
+            body.append(
+                note(
+                    'Requires the Ring after Guzma. No Megas during Totem trials. Check access and the exact holder.',
+                ),
+            );
+        else if (!r.bucket)
+            body.append(
+                note(
+                    r.group === 'Redux' && r.focus
+                        ? 'Follow UID 319 and the exact local habitat. Wild replacement requires Flying Trial clearance.'
+                        : guide[r.group],
+                ),
+            );
+        const ordinary = project().find(
+            (a) =>
+                r.origin.split(' / ').includes(a.form) ||
+                (r.origin === 'Wishiwashi' && a.form === 'Wishiwashi Solo'),
+        );
+        if (ordinary)
+            body.append(
+                button(
+                    'Open ' + ordinary.form + ' in UBS/UFM',
+                    () => select('alola', ordinary.form),
+                    'mv-quiet',
+                ),
+            );
+        body.append(
+            make(
+                'small',
+                'Base 2.2 · UID ' +
+                    r.source +
+                    (r.local ? ' · Local ' + r.local : '') +
+                    (r.group === 'Mega' ? ' · Rule 471' : r.group === 'Redux' ? ' · Rule 319' : ''),
+            ),
+        );
+    }
+
+    function contextPanel() {
+        const c = ctx(),
+            key = scope(c);
+        let data;
+        try {
+            data = database();
+        } catch (e) {
+            return fail(e);
+        }
+        const idx = registry(data);
+        if (!idx)
+            return void start(
+                make('h3', 'Context injection'),
+                note('Import the Alola 0.5 database first. Earlier packs still work for browsing.'),
+                button('Open storage', () => select('saved'), 'mv-action'),
+            );
+        const prefs = settings(c, data);
+        function save(changes) {
+            if (!key || key !== scope(ctx())) return contextPanel();
+            clear(ctx());
+            ctx().accountStorage.setItem(key, JSON.stringify({ ...prefs, ...changes }));
+            contextPanel();
+        }
+        const bar = make('div', null, 'mv-split');
+        bar.append(make('h3', 'Context injection'));
+        if (key) {
+            const toggle = button(
+                prefs.enabled ? 'On · Disable' : 'Enable here',
+                () => save({ enabled: !prefs.enabled }),
+                prefs.enabled ? 'mv-quiet' : 'mv-action',
+            );
+            toggle.setAttribute('aria-pressed', String(prefs.enabled));
+            bar.append(toggle);
+        }
+        start(
+            bar,
+            note(
+                key
+                    ? 'This chat only. Matching Dex facts go to your model with each reply. No chat messages are added.'
+                    : 'Open a character or group chat to enable injection. You can still test names below.',
+            ),
+        );
+        const trial = make('input');
+        trial.type = 'text';
+        trial.placeholder = 'Try a line or find a pin';
+        trial.setAttribute('aria-label', trial.placeholder);
+        const found = make('div', null, 'mv-quick'),
+            result = make('article', null, 'mv-context');
+        const display = () => {
+            const query = trial.value.trim();
+            const list = query ? [{ mes: query }] : c.chat;
+            const plan = build(data, list, prefs, c.maxContext);
+            result.replaceChildren(
+                make(
+                    'small',
+                    (query ? 'Sample' : 'Chat preview') + ' · ' + plan.size + ' / ' + plan.budget + ' bytes',
+                ),
+                make(
+                    'p',
+                    plan.text ||
+                        (prefs.depth ? 'No exact matches. Try “Mega Zeraora”.' : 'Only pins are included.'),
+                ),
+            );
+            if (plan.skipped.length) result.append(note('Outside the limit · ' + plan.skipped.join(', ')));
+            found.replaceChildren();
+            if (key && query && prefs.pins.length < 3) {
+                const q = clean(query);
+                const options = [...idx.names.keys()].filter(
+                    (n) => !prefs.pins.includes(n) && clean(n).includes(q),
+                );
+                options.sort((a, b) => a.length - b.length);
+                for (const n of options.slice(0, 4))
+                    found.append(button('+ ' + n, () => save({ pins: [...prefs.pins, n] }), 'mv-quiet'));
+            }
+        };
+        trial.oninput = display;
+        trial.onkeydown = (e) => {
+            e.stopPropagation();
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                trial.blur();
+            }
+        };
+        body.append(trial, found);
+        if (prefs.pins.length) {
+            const pins = make('div', null, 'mv-quick');
+            for (const n of prefs.pins)
+                pins.append(
+                    button('× ' + n, () => save({ pins: prefs.pins.filter((x) => x !== n) }), 'mv-quiet'),
+                );
+            body.append(pins);
+        }
+        body.append(result);
+        function choices(label, key, options) {
+            const buttons = make('div', null, 'mv-chips');
+            for (const [value, text] of options) {
+                const el = button(text, () => save({ [key]: value }));
+                el.setAttribute('aria-pressed', String(prefs[key] === value));
+                buttons.append(el);
+            }
+            body.append(make('small', label), buttons);
+        }
+        if (key) {
+            choices('Recent messages', 'depth', [
+                [0, 'Pins only'],
+                [1, '1'],
+                [2, '2'],
+                [4, '4'],
+            ]);
+            choices('Maximum bytes', 'limit', [
+                [600, '600'],
+                [1100, '1,100'],
+                [1800, '1,800'],
+            ]);
+        }
+        body.append(
+            note(
+                'Pins come first. Up to 3 pins and 4 profiles total. Use exact form names. A sample replaces the message window for preview only. No nicknames, encounter spoilers or proposed passives.',
+            ),
+        );
+        display();
+    }
+
     async function storage() {
         const id = start();
         let count = 0;
@@ -386,16 +803,32 @@ function show(tab = 'alola', term = '', filter = 'search') {
                     if (next.records.some((x) => !indexed.has(x.slug)))
                         throw Error('Unrecognized PokéAPI form in pack.');
                 }
-                if (next.schema === 1 && ctx().accountStorage.getItem(packKey))
+                if (
+                    (activeKey() === packKey && next.edition !== 'Alola 0.5') ||
+                    (activeKey() === oldKey && !['Alola 0.4.1', 'Alola 0.5'].includes(next.edition)) ||
+                    (activeKey() === fourKey && !next.special)
+                )
+                    throw Error('Remove the current pack before switching to a previous pack.');
+                if (next.schema === 1 && activeKey() === previousKey)
                     throw Error('The full Dex is active. Remove it before importing a 0.2 pack.');
                 if (!current(id)) return;
-                const key = next.schema === 1 ? legacyKey : packKey;
+                const key =
+                    next.schema === 1
+                        ? legacyKey
+                        : next.edition === 'Alola 0.5'
+                          ? packKey
+                          : next.edition === 'Alola 0.4.1'
+                            ? oldKey
+                            : next.special
+                              ? fourKey
+                              : previousKey;
                 if (
                     ctx().accountStorage.getItem(key) &&
                     !confirm('Replace the saved pack with ' + next.records.length + ' forms?')
                 )
                     return;
                 ctx().accountStorage.setItem(key, JSON.stringify(next));
+                clear(ctx());
                 local = null;
                 select('alola');
             } catch (e) {
@@ -408,26 +841,33 @@ function show(tab = 'alola', term = '', filter = 'search') {
                 count
                     ? count +
                           ' forms saved to this ST account. ' +
-                          (count === 220 ? 'Passive pack · 0.2' : 'Full Alola pack · 0.3')
-                    : 'Select the Alola 0.3 JSON from Files. It saves to this ST account.',
+                          (count === 220
+                              ? 'Passive pack · 0.2'
+                              : [packKey, oldKey, fourKey].includes(activeKey())
+                                ? database().special.length + ' special profiles · ' + database().edition
+                                : 'Alola pack · 0.3')
+                    : 'Select the Alola 0.5 JSON from Files. It saves to this ST account.',
             ),
             input,
             button(
-                count === 220 ? 'Upgrade to 0.3' : count ? 'Replace pack' : 'Import Alola pack',
+                count && activeKey() !== packKey
+                    ? 'Upgrade to 0.5'
+                    : count
+                      ? 'Replace pack'
+                      : 'Import Alola pack',
                 () => input.click(),
                 'mv-action',
             ),
             msg,
         );
-        if (count)
+        if (activeKey())
             body.append(
                 button(
                     'Remove pack',
                     () => {
                         if (confirm('Remove the Alola pack from this ST account?')) {
-                            ctx().accountStorage.removeItem(
-                                ctx().accountStorage.getItem(packKey) ? packKey : legacyKey,
-                            );
+                            ctx().accountStorage.removeItem(activeKey());
+                            clear(ctx());
                             local = null;
                             storage();
                         }
@@ -437,14 +877,20 @@ function show(tab = 'alola', term = '', filter = 'search') {
             );
 
         if (count > 220) {
-            if (ctx().accountStorage.getItem(legacyKey))
-                body.append(note('Your 0.2 pack is preserved. Removing the 0.3 pack restores it.'));
+            if (
+                ctx().accountStorage.getItem(legacyKey) ||
+                ([packKey, oldKey, fourKey].includes(activeKey()) &&
+                    ctx().accountStorage.getItem(previousKey)) ||
+                ([packKey, oldKey].includes(activeKey()) && ctx().accountStorage.getItem(fourKey)) ||
+                (activeKey() === packKey && ctx().accountStorage.getItem(oldKey))
+            )
+                body.append(note('Your previous pack is preserved. Removing this version restores it.'));
             const fileInput = make('input');
             fileInput.type = 'file';
             fileInput.accept = '.json,application/json';
             fileInput.hidden = true;
             const info = note(
-                'Optional local check of the 218 passive headers against UBS/UFM Base 2.2. The book stays on your device.',
+                'Check 218 passive headers and any packed habitat references against the matching Base 2.2 book. The book stays on your device.',
             );
             fileInput.onchange = async () => {
                 const f = fileInput.files?.[0];
@@ -455,7 +901,9 @@ function show(tab = 'alola', term = '', filter = 'search') {
                     const issues = auditBook(JSON.parse(await f.text()), project());
                     info.textContent = issues.length
                         ? issues.length + ' issues · ' + issues.slice(0, 5).join(' / ')
-                        : 'All 218 passive headers match. Stats, effects and other content were not checked.';
+                        : 'All 218 passive headers match.' +
+                          (project().some((r) => r.habitat) ? ' All 28 habitat references match.' : '') +
+                          ' Rates, stats and effects were not checked.';
                 } catch (e) {
                     info.textContent = e.message;
                 }
@@ -535,8 +983,7 @@ function show(tab = 'alola', term = '', filter = 'search') {
                         note('Load your Alola database pack from Files.'),
                         button('Open storage', () => select('saved'), 'mv-quiet'),
                     );
-                    if (!ctx().accountStorage.getItem(packKey) && !ctx().accountStorage.getItem(legacyKey))
-                        body.append(card);
+                    if (!activeKey()) body.append(card);
                     else {
                         card.replaceChildren(
                             make('h3', 'Alola pack ready'),
@@ -675,13 +1122,15 @@ function show(tab = 'alola', term = '', filter = 'search') {
     }
     search.oninput = () => {
         filter = 'search';
-        if (tab === 'canon') browse();
+        if (tab === 'forms') forms();
+        else if (tab === 'canon') browse();
         else alola();
     };
     search.onkeydown = (e) => {
         if (e.key === 'Enter') {
             e.preventDefault();
-            if (tab === 'canon') browse(true);
+            if (tab === 'forms') forms(true);
+            else if (tab === 'canon') browse(true);
             else alola(true);
         }
         e.stopPropagation();
@@ -691,6 +1140,10 @@ function show(tab = 'alola', term = '', filter = 'search') {
 
 const { SlashCommandParser, SlashCommand, SlashCommandArgument, ARGUMENT_TYPE } = ctx();
 for (const [name, help] of Object.entries({
+    mvcontext: 'Preview or enable mechanical context in this chat.',
+    mvhabitat: 'Find ordinary Alola locations by area, Pokémon or former scan target.',
+    mvforms: 'Browse special form profiles.',
+    mvform: 'Return one exact special profile to STscript.',
     mve: 'Open the Alola Dex or look up an Alola form.',
     mvalola: 'Return a compact UBS/UFM profile without opening a panel.',
     mvcanon: 'PokéAPI stats and USUM moves for a form or ID.',
@@ -708,12 +1161,25 @@ for (const [name, help] of Object.entries({
                 SlashCommandArgument.fromProps({
                     description: help,
                     typeList: ARGUMENT_TYPE.STRING,
-                    isRequired: !['mve', 'mvdex'].includes(name),
+                    isRequired: !['mve', 'mvforms', 'mvdex', 'mvcontext'].includes(name),
                 }),
             ],
             callback: async (_, value) => {
                 const q = String(value ?? '').trim();
                 try {
+                    if (name === 'mvcontext') {
+                        show('context');
+                        return '';
+                    }
+                    if (name === 'mvhabitat') return q ? habitats(pack(), q).map(habitatLine).join('\n') : '';
+                    if (name === 'mvforms') {
+                        show('forms', q);
+                        return '';
+                    }
+                    if (name === 'mvform') {
+                        const hits = findSpecial(database()?.special ?? [], q, true);
+                        return hits.length === 1 ? specialLine(hits[0]) : '';
+                    }
                     if (name === 'mvalola' || name === 'mvget') {
                         const matches = matchAlola(pack(), q, 'form');
                         if (name === 'mvalola')
@@ -724,12 +1190,7 @@ for (const [name, help] of Object.entries({
                         const form = exact(await catalog(), q);
                         return form ? reference((await loadForm(form)).data) : '';
                     }
-                    if (
-                        name === 'mve' &&
-                        !ctx().accountStorage.getItem(packKey) &&
-                        !ctx().accountStorage.getItem(legacyKey)
-                    )
-                        return (await show('canon', q)) ?? '';
+                    if (name === 'mve' && !activeKey()) return (await show('canon', q)) ?? '';
                     if (name === 'mvcanon') return (await show('canon', q)) ?? '';
                     return (
                         (await show(
@@ -757,16 +1218,12 @@ function mount() {
         make('div', null, 'fa-solid fa-book-open extensionsMenuExtensionButton'),
         make('span', 'Mega-Verse Dex'),
     );
-    btn.onclick = () =>
-        show(
-            ctx().accountStorage.getItem(packKey) || ctx().accountStorage.getItem(legacyKey)
-                ? 'alola'
-                : 'canon',
-        );
+    btn.onclick = () => show(activeKey() ? 'alola' : 'canon');
     btn.onkeydown = (e) => {
         if (e.key === 'Enter' || e.key === ' ') btn.click();
     };
     menu.append(btn);
 }
 mount();
+install(ctx, database);
 ctx().eventSource.on(ctx().event_types.APP_READY, mount);

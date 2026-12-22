@@ -139,7 +139,7 @@ dialog.mve02 [hidden] {
 }
 .mve02 nav {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: 1.22fr 0.86fr 1.05fr 1fr;
     gap: 5px;
 }
 .mve02 nav button {
@@ -266,7 +266,12 @@ dialog.mve02 [hidden] {
 .mve02 .mv-profile > * + * {
     margin-top: 12px;
 }
+.mve02 .mv-chips button[aria-pressed='true'] {
+    background: var(--mv-accent, #73ead2);
+    color: #082330;
+}
 .mve02 .mv-chips {
+    flex-wrap: wrap;
     display: flex;
     gap: 5px;
 }
@@ -397,4 +402,77 @@ dialog.mve02 [hidden] {
 }
 .mve02 .mv-species span small.mv-stage {
     color: var(--muted);
+}
+
+.mve02 .mv-cats {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 5px;
+}
+.mve02 .mv-cats button {
+    padding: 6px 1px;
+    font-size: 13px;
+}
+.mve02 .mv-special {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border: 0;
+    border-radius: 0;
+    border-top: 1px solid var(--edge);
+    padding: 11px 4px;
+    text-align: left;
+    width: 100%;
+    background: transparent;
+}
+.mve02 .mv-special small {
+    display: block;
+    font-size: 13px;
+    margin-top: 3px;
+    font-weight: 450;
+}
+.mve02 .mv-special:hover {
+    background: var(--panel);
+}
+.mve02 .mv-special span,
+.mve02 .mv-pair > * {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+@media (max-width: 355px) {
+    .mve02 nav button,
+    .mve02 .mv-cats button {
+        font-size: 12px;
+    }
+}
+
+.mve02 button.mv-species.mv-site {
+    grid-template-columns: 32px 1fr 10px;
+}
+
+.mve02 nav {
+    grid-template-columns: 1.24fr 0.82fr 1fr 1fr 1fr;
+    gap: 3px;
+}
+.mve02 nav button {
+    font-size: clamp(10px, 3.15vw, 14px);
+    padding: 6px 0;
+}
+.mve02 .mv-context {
+    background: #0a1d29;
+    border: 1px solid var(--edge);
+    padding: 12px;
+}
+.mve02 .mv-context p {
+    white-space: pre-wrap;
+    font-size: 14px;
+    line-height: 1.55;
+    margin: 6px 0 0;
+}
+.mve02 .mv-quick:empty {
+    display: none;
+}
+.mve02 section > input {
+    width: 100%;
+    font-size: 16px;
 }
