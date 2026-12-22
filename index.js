@@ -1,4 +1,4 @@
-import { build, clear, settings, scope, registry, install } from './context.js';
+import { build, clear, settings, scope, registry, install, maxTokens } from './context.js';
 import {
     clean,
     habitats,
@@ -671,6 +671,7 @@ function show(tab = 'alola', term = '', filter = 'search') {
                 button('Open storage', () => select('saved'), 'mv-action'),
             );
         const prefs = settings(c, data);
+        const cap = maxTokens(c.maxContext);
         function save(changes) {
             if (!key || key !== scope(ctx())) return contextPanel();
             clear(ctx());
@@ -709,7 +710,12 @@ function show(tab = 'alola', term = '', filter = 'search') {
             result.replaceChildren(
                 make(
                     'small',
-                    (query ? 'Sample' : 'Chat preview') + ' · ' + plan.size + ' / ' + plan.budget + ' bytes',
+                    (query ? 'Sample' : 'Chat preview') +
+                        ' · ~' +
+                        plan.size.toLocaleString() +
+                        ' / ' +
+                        plan.budget.toLocaleString() +
+                        ' tokens',
                 ),
                 make(
                     'p',
@@ -763,15 +769,45 @@ function show(tab = 'alola', term = '', filter = 'search') {
                 [2, '2'],
                 [4, '4'],
             ]);
-            choices('Maximum bytes', 'limit', [
-                [600, '600'],
-                [1100, '1,100'],
-                [1800, '1,800'],
-            ]);
+            const tokenLabel =
+                'Maximum tokens' + (cap > 0 ? ' (cap ' + cap.toLocaleString() + ' for this context)' : '');
+            const presets = [200, 300, 600, 1000].map((v) => {
+                const clamped = cap > 0 ? Math.min(v, cap) : v;
+                return [clamped, clamped.toLocaleString()];
+            });
+            const uniquePresets = [...new Map(presets).entries()];
+            choices(tokenLabel, 'limit', uniquePresets);
+            const limitInput = make('input');
+            limitInput.type = 'number';
+            limitInput.min = '1';
+            if (cap > 0) limitInput.max = String(cap);
+            limitInput.step = '50';
+            limitInput.value = String(prefs.limit);
+            limitInput.placeholder = 'Custom token limit';
+            limitInput.setAttribute('aria-label', 'Custom token limit');
+            const applyLimit = () => {
+                const raw = Math.floor(Number(limitInput.value));
+                if (!Number.isFinite(raw) || raw < 1) {
+                    limitInput.value = String(prefs.limit);
+                    return;
+                }
+                const next = cap > 0 ? Math.min(raw, cap) : raw;
+                if (next !== prefs.limit) save({ limit: next });
+                else limitInput.value = String(next);
+            };
+            limitInput.onchange = applyLimit;
+            limitInput.onkeydown = (e) => {
+                e.stopPropagation();
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    limitInput.blur();
+                }
+            };
+            body.append(limitInput);
         }
         body.append(
             note(
-                'Pins come first. Up to 3 pins and 4 profiles total. Use exact form names. A sample replaces the message window for preview only. No nicknames, encounter spoilers or proposed passives.',
+                'Pins come first. Up to 3 pins and 4 profiles total. Use exact form names. A sample replaces the message window for preview only. Token counts are estimated (~4 chars/token) and capped at 50% of active context.',
             ),
         );
         display();
@@ -942,7 +978,7 @@ function show(tab = 'alola', term = '', filter = 'search') {
             );
         body.append(
             note(
-                'Search runs locally. Opening a live canon record sends its form name to pokeapi.co. The extension never reads chat history.',
+                'Search runs locally. Opening a live canon record sends its form name to pokeapi.co. Context injection reads the selected message window locally when enabled.',
             ),
         );
     }
