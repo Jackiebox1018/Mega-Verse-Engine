@@ -696,3 +696,17 @@ dialog.mve02 [hidden] {
         font-size: 1rem;
     }
 }
+
+.mve02 > input[type='search'] {
+    flex: 0 0 auto;
+    width: calc(100% - 28px);
+    height: auto;
+    min-height: 42px;
+    margin: 10px 14px 0;
+    padding: 9px 13px;
+}
+.mve02 > section {
+    flex: 1 1 auto;
+    min-height: 0;
+    margin-top: 0;
+}
