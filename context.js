@@ -205,7 +205,7 @@ export function settings(ctx, pack) {
         enabled: data?.enabled === true && !!idx,
         depth: [0, 1, 2, 4].includes(data?.depth) ? data.depth : 2,
         limit,
-        pins: [...new Set(pins.filter((n) => idx?.names.has(n)))].slice(0, 3),
+        pins: [...new Set(pins.filter((n) => idx?.names.has(n)))].slice(0, 6),
     };
 }
 
