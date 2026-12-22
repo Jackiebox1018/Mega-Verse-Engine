@@ -71,13 +71,47 @@ const button = (text, fn, cls = '') => {
     return n;
 };
 const note = (s) => make('p', s, 'mv-note');
+
+function typePills(types) {
+    const list = Array.isArray(types) ? types : String(types || '').split('/');
+    const wrap = make('span', null, 'mv-types');
+    for (const raw of list) {
+        const name = raw.trim();
+        if (!name) continue;
+        const pill = make('span', name, 'mv-type');
+        pill.dataset.type = name.toLowerCase();
+        wrap.append(pill);
+    }
+    return wrap;
+}
+
+function statBars(values) {
+    const wrap = make('div', null, 'mv-stats');
+    values.forEach((v, i) => {
+        const row = make('div', null, 'mv-stat-row');
+        const track = make('div', null, 'mv-bar');
+        const tier =
+            v >= 130 ? 't-max' : v >= 100 ? 't-high' : v >= 75 ? 't-good' : v >= 50 ? 't-mid' : 't-low';
+        const fill = make('span', null, 'mv-fill ' + tier);
+        fill.style.width = Math.min(100, Math.round((v / 180) * 100)) + '%';
+        track.append(fill);
+        row.append(make('small', statNames[i]), make('b', v), track);
+        wrap.append(row);
+    });
+    return wrap;
+}
+
 function show(tab = 'alola', term = '', filter = 'search') {
     dialog?.close();
     const box = (dialog = make('dialog', null, 'mve02'));
     box.setAttribute('aria-label', 'Mega-Verse Engine');
     const head = make('header'),
-        brand = make('div');
-    brand.append(make('small', 'MVE   /   0.5'), make('h2', 'Mega-Verse Dex'));
+        brand = make('div', null, 'mv-brand'),
+        orb = make('span', null, 'mv-orb'),
+        titles = make('div');
+    orb.setAttribute('aria-hidden', 'true');
+    titles.append(make('small', 'ROTOM-DEX · MVE 0.5'), make('h2', 'Mega-Verse Dex'));
+    brand.append(orb, titles);
     head.append(
         brand,
         button('Close', () => box.close(), 'mv-quiet'),
@@ -276,7 +310,7 @@ function show(tab = 'alola', term = '', filter = 'search') {
             );
             b.append(num, info);
             if (mode === 'Habitats') b.classList.add('mv-site');
-            else if (full) b.append(make('small', p.types.join(' / '), 'mv-typing'));
+            else if (full) b.append(typePills(p.types));
             b.append(make('span', row.review ? '!' : '›', row.review ? 'mv-warn' : 'mv-go'));
             list.append(b);
         }
@@ -328,32 +362,33 @@ function show(tab = 'alola', term = '', filter = 'search') {
                     hdr = make('tr');
                 for (const h of ['Field', 'USUM', 'UBS/UFM']) hdr.append(make('th', h));
                 table.append(hdr);
-                function row(k, a, b) {
+                function row(k, a, b, numeric = false) {
                     const tr = make('tr');
-                    tr.append(make('th', k), make('td', a), make('td', b, a === b ? '' : 'mv-up'));
+                    const tdB = make('td', String(b), a === b ? '' : 'mv-up');
+                    if (numeric && a !== b) {
+                        const diff = b - a;
+                        tdB.append(
+                            make('span', (diff > 0 ? '+' : '') + diff, 'mv-delta ' + (diff > 0 ? 'pos' : 'neg')),
+                        );
+                    }
+                    tr.append(make('th', k), make('td', String(a)), tdB);
                     table.append(tr);
                 }
                 row('Type', base.types.join('/'), p.types.join('/'));
-                statNames.forEach((key, i) => row(key, base.stats[i], p.stats[i]));
-                row('BST', bst(base), bst(p));
+                statNames.forEach((key, i) => row(key, base.stats[i], p.stats[i], true));
+                row('BST', bst(base), bst(p), true);
                 for (const k of ['main', 'hidden', 'growth']) row(fields[k], desc(k, base[k]), desc(k, p[k]));
                 row('Passive', '—', label(r) || '—');
                 if (r.patch.evo) row('Evolution', desc('evo', base.evo), desc('evo', p.evo));
                 box.append(
                     table,
-                    note('USUM uses a Gen VII snapshot from PokéAPI. Green marks a project change.'),
+                    note('USUM uses a Gen VII snapshot from PokéAPI. Cyan highlights project changes.'),
                 );
             } else {
                 const card = make('article'),
                     line = make('div', null, 'mv-split');
-                line.append(make('h3', p.types.join(' / ')), make('b', 'BST ' + bst(p)));
-                const block = make('div', null, 'mv-grid');
-                p.stats.forEach((v, i) => {
-                    const cell = make('div');
-                    cell.append(make('small', statNames[i]), make('b', v));
-                    block.append(cell);
-                });
-                card.append(line, block);
+                line.append(typePills(p.types), make('b', 'BST ' + bst(p)));
+                card.append(line, statBars(p.stats));
                 for (const [k, name] of [
                     ['main', 'Main'],
                     ['hidden', 'Hidden'],
@@ -557,8 +592,8 @@ function show(tab = 'alola', term = '', filter = 'search') {
         for (const r of filtered) {
             const b = button('', () => formCard(r, body.scrollTop), 'mv-special');
             const left = make('span', r.form);
-            left.append(make('small', r.status + ' · ' + r.types));
-            b.append(left, make('span', '›', 'mv-go'));
+            left.append(make('small', r.status));
+            b.append(left, typePills(r.types), make('span', '›', 'mv-go'));
             list.append(b);
         }
         body.append(list);
@@ -574,17 +609,9 @@ function show(tab = 'alola', term = '', filter = 'search') {
         );
         const card = make('article'),
             line = make('div', null, 'mv-split');
-        line.append(make('h3', r.types), make('b', r.stats ? 'BST ' + bst(r) : 'Stats pending'));
+        line.append(typePills(r.types), make('b', r.stats ? 'BST ' + bst(r) : 'Stats pending'));
         card.append(line);
-        if (r.stats) {
-            const grid = make('div', null, 'mv-grid');
-            r.stats.forEach((v, i) => {
-                const cell = make('div');
-                cell.append(make('small', statNames[i]), make('b', v));
-                grid.append(cell);
-            });
-            card.append(grid);
-        }
+        if (r.stats) card.append(statBars(r.stats));
         for (const [label, value] of [
             ['Origin', r.origin],
             ['Main', r.main],
@@ -725,7 +752,7 @@ function show(tab = 'alola', term = '', filter = 'search') {
             );
             if (plan.skipped.length) result.append(note('Outside the limit · ' + plan.skipped.join(', ')));
             found.replaceChildren();
-            if (key && query && prefs.pins.length < 6) {
+            if (key && query && prefs.pins.length < 3) {
                 const q = clean(query);
                 const options = [...idx.names.keys()].filter(
                     (n) => !prefs.pins.includes(n) && clean(n).includes(q),
@@ -1105,19 +1132,13 @@ function show(tab = 'alola', term = '', filter = 'search') {
                     button('Gen VII estimate', () => draw(true), old ? 'mv-action' : ''),
                     button('Current', () => draw(false), old ? '' : 'mv-action'),
                 );
+            const topRow = make('div', null, 'mv-split');
+            topRow.append(typePills(p.types), make('b', 'BST ' + p.total));
             card.replaceChildren(
-                make('small', (old ? 'GEN VII ESTIMATE' : 'CURRENT CANON') + '   /   BST ' + p.total),
-                make('h3', p.types.join(' / ')),
+                make('small', old ? 'GEN VII ESTIMATE' : 'CURRENT CANON'),
+                topRow,
                 make('p', p.abilities.join(' · ')),
-            );
-            const block = make('div', null, 'mv-grid');
-            p.values.forEach((v, i) => {
-                const cell = make('div');
-                cell.append(make('small', statNames[i]), make('b', v));
-                block.append(cell);
-            });
-            card.append(
-                block,
+                statBars(p.values),
                 note(
                     old
                         ? 'Reconstructed from PokéAPI history. No UBS/UFM edits.'
