@@ -147,26 +147,17 @@ dialog.mve02 [hidden] {
     box-shadow: 0 2px 10px rgba(61, 242, 230, 0.32);
 }
 
-/* Search Input */
-.mve02 > input {
-    flex: none;
-    width: calc(100% - 28px);
-    margin: 10px 14px 0;
-}
-
 /* Scrollable Screen Body */
 .mve02 section {
     min-height: 0;
     overflow: auto;
-    flex: 1;
+    flex: 1 1 auto;
     overscroll-behavior: contain;
     padding: 12px 14px 20px;
     scrollbar-width: thin;
     scrollbar-color: var(--edge) transparent;
     display: block;
-}
-.mve02 section > * + * {
-    margin-top: 12px;
+    margin-top: 0;
 }
 
 /* Typography & Layout Helpers */
@@ -208,8 +199,8 @@ dialog.mve02 [hidden] {
 .mve02 section > small {
     display: block;
 }
-.mve02 section > small:not(:first-child) {
-    margin-top: 10px;
+.mve02 > section > * + * {
+    margin-top: 12px;
 }
 
 /* Inputs & Buttons */
@@ -235,6 +226,14 @@ dialog.mve02 [hidden] {
     cursor: text;
     background: #06101a;
     font-size: 15px;
+}
+.mve02 > input[type='search'] {
+    flex: 0 0 auto;
+    width: calc(100% - 28px);
+    height: auto;
+    min-height: 42px;
+    margin: 10px 14px 0;
+    padding: 9px 13px;
 }
 .mve02 input::placeholder {
     color: #6f92a8;
@@ -291,8 +290,9 @@ dialog.mve02 [hidden] {
     display: grid;
     grid-template-columns: repeat(2, 1fr);
 }
-.mve02 section > button:not(.mv-row) {
+.mve02 > section > button:not(.mv-row):not(.mv-species):not(.mv-special) {
     display: block;
+    width: 100%;
     margin-top: 10px;
 }
 
@@ -339,6 +339,54 @@ dialog.mve02 [hidden] {
 }
 .mve02 article .mv-pair {
     display: grid;
+}
+
+/* Ability Links & Badges */
+.mve02 .mv-ab-wrap {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    align-items: center;
+}
+.mve02 button.mv-ab-link {
+    min-height: 28px;
+    padding: 3px 9px;
+    font-size: 13px;
+    font-weight: 700;
+    border-radius: 8px;
+    background: rgba(61, 242, 230, 0.12);
+    border: 1px solid rgba(61, 242, 230, 0.36);
+    color: var(--cyan);
+}
+.mve02 button.mv-ab-link:hover {
+    background: rgba(61, 242, 230, 0.24);
+}
+.mve02 .mv-badge {
+    display: inline-block;
+    flex: none;
+    padding: 2px 7px;
+    border-radius: 999px;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.05em;
+    background: #1c3852;
+    color: var(--muted);
+    border: 1px solid var(--edge);
+}
+.mve02 .mv-badge.mega-verse-original {
+    background: rgba(61, 242, 230, 0.16);
+    color: var(--cyan);
+    border-color: rgba(61, 242, 230, 0.45);
+}
+.mve02 .mv-badge.official-modified {
+    background: rgba(255, 209, 102, 0.16);
+    color: var(--warn);
+    border-color: rgba(255, 209, 102, 0.45);
+}
+.mve02 .mv-badge.retired-migration-only {
+    background: rgba(255, 107, 120, 0.16);
+    color: var(--danger);
+    border-color: rgba(255, 107, 120, 0.45);
 }
 
 /* Type Pills */
@@ -540,7 +588,7 @@ dialog.mve02 [hidden] {
     display: grid;
     grid-template-columns: 26% 1fr;
     gap: 6px;
-    align-items: baseline;
+    align-items: center;
 }
 .mve02 .mv-evolve {
     width: 100%;
@@ -656,6 +704,10 @@ dialog.mve02 [hidden] {
     width: 100%;
     font-size: 15px;
 }
+.mve02 > section > small:last-child {
+    padding-top: 8px;
+    border-top: 1px solid var(--edge);
+}
 
 /* Mobile Adjustments */
 @media (max-width: 380px) {
@@ -665,7 +717,7 @@ dialog.mve02 [hidden] {
     .mve02 nav {
         margin: 10px 10px 0;
     }
-    .mve02 > input {
+    .mve02 > input[type='search'] {
         width: calc(100% - 20px);
         margin: 8px 10px 0;
     }
@@ -695,29 +747,4 @@ dialog.mve02 [hidden] {
     .mve02 header h2 {
         font-size: 1rem;
     }
-}
-
-.mve02 > input[type='search'] {
-    flex: 0 0 auto;
-    width: calc(100% - 28px);
-    height: auto;
-    min-height: 42px;
-    margin: 10px 14px 0;
-    padding: 9px 13px;
-}
-.mve02 > section {
-    flex: 1 1 auto;
-    min-height: 0;
-    margin-top: 0;
-}
-
-.mve02 > section > * + * {
-    margin-top: 12px;
-}
-.mve02 > section > button:not(.mv-row):not(.mv-species):not(.mv-special) {
-    width: 100%;
-}
-.mve02 > section > small:last-child {
-    padding-top: 8px;
-    border-top: 1px solid var(--edge);
 }
