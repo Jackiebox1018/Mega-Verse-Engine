@@ -125,7 +125,7 @@ function show(tab = 'alola', term = '', filter = 'search') {
         orb = make('span', null, 'mv-orb'),
         titles = make('div');
     orb.setAttribute('aria-hidden', 'true');
-    titles.append(make('small', 'ROTOM-DEX · MVE 0.6'), make('h2', 'Mega-Verse Dex'));
+    titles.append(make('small', 'ROTOM-DEX Â· MVE 0.6'), make('h2', 'Mega-Verse Dex'));
     brand.append(orb, titles);
     head.append(
         brand,
@@ -158,7 +158,7 @@ function show(tab = 'alola', term = '', filter = 'search') {
     const modes = [
         ['alola', 'UBS/UFM'],
         ['forms', 'Forms'],
-        ['canon', 'PokéAPI'],
+        ['canon', 'PokÃ©API'],
         ['context', 'Context'],
         ['saved', 'Storage'],
     ];
@@ -203,7 +203,7 @@ function show(tab = 'alola', term = '', filter = 'search') {
             tab === 'forms'
                 ? 'Name, ability, stone or UID'
                 : tab === 'canon'
-                  ? 'Name, form or PokéAPI ID'
+                  ? 'Name, form or PokÃ©API ID'
                   : 'Search forms or passives';
         search.setAttribute('aria-label', search.placeholder);
         search.value = value;
@@ -250,7 +250,7 @@ function show(tab = 'alola', term = '', filter = 'search') {
         start();
         const topChips = make('div', null, 'mv-chips');
         topChips.append(
-            button('‹ UBS/UFM Dex', () => {
+            button('â¹ UBS/UFM Dex', () => {
                 mode = 'All';
                 alola();
             }, 'mv-quiet'),
@@ -277,7 +277,7 @@ function show(tab = 'alola', term = '', filter = 'search') {
         body.append(
             make(
                 'small',
-                found.length + ' abilities · Registry ' + reg.version,
+                found.length + ' abilities Â· Registry ' + reg.version,
             ),
         );
         if (!found.length) body.append(note('No matching abilities. Try All or a shorter search.'));
@@ -288,7 +288,7 @@ function show(tab = 'alola', term = '', filter = 'search') {
             const snippet = a.replacement
                 ? 'Replaced by ' + a.replacement
                 : a.definition
-                  ? a.definition.slice(0, 88) + (a.definition.length > 88 ? '…' : '')
+                  ? a.definition.slice(0, 88) + (a.definition.length > 88 ? 'â¦' : '')
                   : 'Standard Gen VII baseline';
             left.append(make('small', snippet));
             const badgeText =
@@ -300,7 +300,7 @@ function show(tab = 'alola', term = '', filter = 'search') {
                         ? 'RETIRED'
                         : 'CANON';
             const badge = make('span', badgeText, 'mv-badge ' + a.classification);
-            b.append(left, badge, make('span', '›', 'mv-go'));
+            b.append(left, badge, make('span', 'âº', 'mv-go'));
             list.append(b);
         }
         body.append(list);
@@ -313,7 +313,7 @@ function show(tab = 'alola', term = '', filter = 'search') {
         search.hidden = true;
         const top = make('div', null, 'mv-split');
         top.append(
-            button('‹ Back', onBack || (() => abilityList()), 'mv-quiet'),
+            button('â¹ Back', onBack || (() => abilityList()), 'mv-quiet'),
             make('small', (a.id || 'ABILITY').toUpperCase()),
         );
         const card = make('article');
@@ -336,7 +336,7 @@ function show(tab = 'alola', term = '', filter = 'search') {
         } else {
             card.append(make('p', a.definition || 'Uses standard Generation VII mechanics with no Mega-Verse override.'));
         }
-        if (a.definition_source) card.append(note('Source · ' + a.definition_source));
+        if (a.definition_source) card.append(note('Source Â· ' + a.definition_source));
         start(top, make('h2', a.name), card);
 
         const dist = a.current_distribution || [];
@@ -358,7 +358,7 @@ function show(tab = 'alola', term = '', filter = 'search') {
                 );
                 const left = make('span', d.form);
                 left.append(make('small', d.slot.toUpperCase()));
-                btn.append(left, make('span', ord || sp ? '›' : '', 'mv-go'));
+                btn.append(left, make('span', ord || sp ? 'âº' : '', 'mv-go'));
                 list.append(btn);
             }
             body.append(list);
@@ -402,7 +402,7 @@ function show(tab = 'alola', term = '', filter = 'search') {
         if (rows.some((r) => r.habitat)) options.Habitats = (r) => !!r.habitat;
         if (!full || !options[mode]) mode = 'All';
         if (mode === 'Habitats') {
-            search.placeholder = 'Pokémon, island or route';
+            search.placeholder = 'PokÃ©mon, island or route';
             search.setAttribute('aria-label', search.placeholder);
             const sites = habitats(rows, q);
             found = sites.map((h) => rows.find((r) => r.habitat === h));
@@ -446,18 +446,18 @@ function show(tab = 'alola', term = '', filter = 'search') {
             make(
                 'small',
                 mode === 'Habitats'
-                    ? found.length + ' / 28 habitats · Both versions · Day and night'
+                    ? found.length + ' / 28 habitats Â· Both versions Â· Day and night'
                     : found.length +
                           ' / ' +
                           rows.length +
                           ' forms' +
-                          (filter === 'holders' ? ' · Passive only' : ''),
+                          (filter === 'holders' ? ' Â· Passive only' : ''),
             ),
         );
         if (full && mode !== 'Habitats')
             line.append(
                 button(
-                    sort === 'Dex' ? 'Sort A–Z' : 'Sort by #',
+                    sort === 'Dex' ? 'Sort AâZ' : 'Sort by #',
                     () => {
                         sort = sort === 'Dex' ? 'Name' : 'Dex';
                         alola();
@@ -475,20 +475,20 @@ function show(tab = 'alola', term = '', filter = 'search') {
             const sub = row.byMain ? 'Depends on ability' : label(row);
             const stage =
                 p.evo?.length === 1
-                    ? '→ ' + p.evo[0][0]
+                    ? 'â ' + p.evo[0][0]
                     : p.evo?.length > 1
                       ? p.evo.length + ' branches'
                       : 'No active passive';
             if (mode === 'Habitats') {
                 const h = row.habitat;
                 info.append(
-                    make('strong', h.mon + ' · ' + h.place),
-                    make('small', h.method + ' · Lv' + h.level),
+                    make('strong', h.mon + ' Â· ' + h.place),
+                    make('small', h.method + ' Â· Lv' + h.level),
                 );
             } else if (mode === 'Review' && row.proposal)
                 info.append(
                     make('strong', row.form),
-                    make('small', 'Proposed · ' + row.proposal.split(' · ')[0]),
+                    make('small', 'Proposed Â· ' + row.proposal.split(' Â· ')[0]),
                 );
             else info.append(make('strong', row.form), make('small', sub || stage, sub ? '' : 'mv-stage'));
             const num = make(
@@ -505,7 +505,7 @@ function show(tab = 'alola', term = '', filter = 'search') {
             b.append(num, info);
             if (mode === 'Habitats') b.classList.add('mv-site');
             else if (full) b.append(typePills(p.types));
-            b.append(make('span', row.review ? '!' : '›', row.review ? 'mv-warn' : 'mv-go'));
+            b.append(make('span', row.review ? '!' : 'âº', row.review ? 'mv-warn' : 'mv-go'));
             list.append(b);
         }
         body.append(list);
@@ -518,7 +518,7 @@ function show(tab = 'alola', term = '', filter = 'search') {
         const rows = project(),
             top = make('div', null, 'mv-split');
         top.append(
-            button('‹ Results', () => alola(false, offset), 'mv-quiet'),
+            button('â¹ Results', () => alola(false, offset), 'mv-quiet'),
             make('small', r.number ? 'ALOLA   /   #' + String(r.number).padStart(3, '0') : 'UBS/UFM'),
         );
         start(top, make('h2', r.form));
@@ -572,11 +572,11 @@ function show(tab = 'alola', term = '', filter = 'search') {
                 statNames.forEach((key, i) => row(key, base.stats[i], p.stats[i], true));
                 row('BST', bst(base), bst(p), true);
                 for (const k of ['main', 'hidden', 'growth']) row(fields[k], desc(k, base[k]), desc(k, p[k]));
-                row('Passive', '—', label(r) || '—');
+                row('Passive', 'â', label(r) || 'â');
                 if (r.patch.evo) row('Evolution', desc('evo', base.evo), desc('evo', p.evo));
                 box.append(
                     table,
-                    note('USUM uses a Gen VII snapshot from PokéAPI. Cyan highlights project changes.'),
+                    note('USUM uses a Gen VII snapshot from PokÃ©API. Cyan highlights project changes.'),
                 );
             } else {
                 const card = make('article'),
@@ -621,7 +621,7 @@ function show(tab = 'alola', term = '', filter = 'search') {
                 box.append(passive);
                 if (r.note) box.append(note(r.note));
             }
-            if (r.proposal) box.append(make('p', 'Proposed only · ' + r.proposal, 'mv-review'));
+            if (r.proposal) box.append(make('p', 'Proposed only Â· ' + r.proposal, 'mv-review'));
             if (r.review) box.append(make('p', r.review, 'mv-review'));
             const before = rows.flatMap((x) =>
                 resolved(x)
@@ -644,7 +644,7 @@ function show(tab = 'alola', term = '', filter = 'search') {
                             ),
                         'mv-evolve',
                     );
-                    btn.append(make('strong', name + '  ›'), make('small', rule));
+                    btn.append(make('strong', name + '  âº'), make('small', rule));
                     box.append(btn);
                 }
             }
@@ -662,13 +662,13 @@ function show(tab = 'alola', term = '', filter = 'search') {
                         'mv-quiet',
                     ),
                 );
-            box.append(button('Open PokéAPI learnset', () => select('canon', r.slug), 'mv-quiet'));
+            box.append(button('Open PokÃ©API learnset', () => select('canon', r.slug), 'mv-quiet'));
             const foot = make('details');
             foot.append(
                 make('summary', 'Sources'),
-                note('USUM reference · PokéAPI · ' + r.slug),
+                note('USUM reference Â· PokÃ©API Â· ' + r.slug),
                 note(
-                    'UBS/UFM 2.2 · ' +
+                    'UBS/UFM 2.2 Â· ' +
                         (r.sources.length
                             ? 'World Info UID ' + r.sources.join(', ')
                             : 'No separate override in this pack.'),
@@ -703,7 +703,7 @@ function show(tab = 'alola', term = '', filter = 'search') {
         const scoped = expanded ? hits : hits.filter(coreForm);
         const audited = rows.some((r) => r.bucket);
         const mega = audited && category === 'Mega';
-        const countMega = (list) => new Set(list.map((r) => r.form.split(' ·')[0])).size;
+        const countMega = (list) => new Set(list.map((r) => r.form.split(' Â·')[0])).size;
         const filtered = scoped.filter(
             (r) =>
                 (category === 'All' || r.group === category) &&
@@ -719,12 +719,12 @@ function show(tab = 'alola', term = '', filter = 'search') {
             return b;
         }
         modes.append(
-            choice('Alola · ' + rows.filter(coreForm).length, !expanded, () => {
+            choice('Alola Â· ' + rows.filter(coreForm).length, !expanded, () => {
                 expanded = false;
                 access = 'Any';
                 forms();
             }),
-            choice('Full index · ' + rows.length, expanded, () => {
+            choice('Full index Â· ' + rows.length, expanded, () => {
                 expanded = true;
                 forms();
             }),
@@ -751,7 +751,7 @@ function show(tab = 'alola', term = '', filter = 'search') {
                 : 'Regional matches and named campaign cases. Includes conditional profiles.',
             Redux: 'Wild replacement needs an eligible slot after the Flying Trial. Dedicated slots use their own rates.',
             Mega: 'Stone listings are conditional. Redux Megas need a separate compatibility ruling.',
-            Totem: 'Boss spoilers · One Normal Trial boss per version. Resident Totems and size-only gifts are excluded.',
+            Totem: 'Boss spoilers Â· One Normal Trial boss per version. Resident Totems and size-only gifts are excluded.',
             Partner: 'Animanga uses the bonded Pichu line. Ilima has Partner Eevee.',
             Venerated: 'Each guardian has a separate profile for its Venerated form.',
         };
@@ -772,7 +772,7 @@ function show(tab = 'alola', term = '', filter = 'search') {
                 choices,
                 note(
                     countMega(filtered) +
-                        ' Mega names · ' +
+                        ' Mega names Â· ' +
                         filtered.length +
                         ' builds. Player includes version, trade and playtest cases.',
                 ),
@@ -797,7 +797,7 @@ function show(tab = 'alola', term = '', filter = 'search') {
             const b = button('', () => formCard(r, body.scrollTop), 'mv-special');
             const left = make('span', r.form);
             left.append(make('small', r.status));
-            b.append(left, typePills(r.types), make('span', '›', 'mv-go'));
+            b.append(left, typePills(r.types), make('span', 'âº', 'mv-go'));
             list.append(b);
         }
         body.append(list);
@@ -808,7 +808,7 @@ function show(tab = 'alola', term = '', filter = 'search') {
         search.hidden = true;
         const top = make('div', null, 'mv-split');
         top.append(
-            button('‹ Forms', () => forms(false, offset), 'mv-quiet'),
+            button('â¹ Forms', () => forms(false, offset), 'mv-quiet'),
             make('small', r.group.toUpperCase() + ' / ' + r.status),
         );
         const card = make('article'),
@@ -836,12 +836,12 @@ function show(tab = 'alola', term = '', filter = 'search') {
         start(top, make('h2', r.form), card);
         if (r.mechanic) body.append(note(r.mechanic));
         if (r.note) body.append(note(r.note));
-        if (r.proposal) body.append(make('p', 'Proposed only · ' + r.proposal, 'mv-review'));
+        if (r.proposal) body.append(make('p', 'Proposed only Â· ' + r.proposal, 'mv-review'));
         const guide = {
             Mega: r.stone
                 ? 'Requires campaign eligibility and the Mega Ring after Guzma. Disabled in Totem battles.'
                 : 'Conditional Redux Mega. Do not assign an ordinary stone automatically.',
-            Totem: 'Trial battle only. No Mega Evolution on either side. Owned Totem-sized Pokémon use ordinary abilities.',
+            Totem: 'Trial battle only. No Mega Evolution on either side. Owned Totem-sized PokÃ©mon use ordinary abilities.',
             Venerated: 'Use the attuned idol to switch forms. Keep Deity abilities separate.',
             Redux: r.regional
                 ? 'Check the exact habitat and the Flying Trial gate before a wild replacement.'
@@ -883,10 +883,10 @@ function show(tab = 'alola', term = '', filter = 'search') {
         body.append(
             make(
                 'small',
-                'Base 2.2 · UID ' +
+                'Base 2.2 Â· UID ' +
                     r.source +
-                    (r.local ? ' · Local ' + r.local : '') +
-                    (r.group === 'Mega' ? ' · Rule 471' : r.group === 'Redux' ? ' · Rule 319' : ''),
+                    (r.local ? ' Â· Local ' + r.local : '') +
+                    (r.group === 'Mega' ? ' Â· Rule 471' : r.group === 'Redux' ? ' Â· Rule 319' : ''),
             ),
         );
     }
@@ -920,7 +920,7 @@ function show(tab = 'alola', term = '', filter = 'search') {
         bar.append(make('h3', 'Context injection'));
         if (key) {
             const toggle = button(
-                prefs.enabled ? 'On · Disable' : 'Enable here',
+                prefs.enabled ? 'On Â· Disable' : 'Enable here',
                 () => save({ enabled: !prefs.enabled }),
                 prefs.enabled ? 'mv-quiet' : 'mv-action',
             );
@@ -951,20 +951,20 @@ function show(tab = 'alola', term = '', filter = 'search') {
                 make(
                     'small',
                     (query ? 'Sample' : 'Chat preview') +
-                        ' · ~' +
+                        ' Â· ~' +
                         plan.size.toLocaleString() +
                         ' / ' +
                         plan.budget.toLocaleString() +
                         ' tokens' +
-                        (plan.abilities.length ? ' · +' + plan.abilities.length + ' abilities' : ''),
+                        (plan.abilities.length ? ' Â· +' + plan.abilities.length + ' abilities' : ''),
                 ),
                 make(
                     'p',
                     plan.text ||
-                        (prefs.depth ? 'No exact matches. Try “Mega Zeraora”.' : 'Only pins are included.'),
+                        (prefs.depth ? 'No exact matches. Try âMega Zeraoraâ.' : 'Only pins are included.'),
                 ),
             );
-            if (plan.skipped.length) result.append(note('Outside the limit · ' + plan.skipped.join(', ')));
+            if (plan.skipped.length) result.append(note('Outside the limit Â· ' + plan.skipped.join(', ')));
             found.replaceChildren();
             if (key && query && prefs.pins.length < 3) {
                 const q = clean(query);
@@ -989,7 +989,7 @@ function show(tab = 'alola', term = '', filter = 'search') {
             const pins = make('div', null, 'mv-quick');
             for (const n of prefs.pins)
                 pins.append(
-                    button('× ' + n, () => save({ pins: prefs.pins.filter((x) => x !== n) }), 'mv-quiet'),
+                    button('Ã ' + n, () => save({ pins: prefs.pins.filter((x) => x !== n) }), 'mv-quiet'),
                 );
             body.append(pins);
         }
@@ -1072,17 +1072,17 @@ function show(tab = 'alola', term = '', filter = 'search') {
             input.value = '';
             if (!file) return;
             try {
-                if (file.size > 500000)
+                if (file.size > 2000000)
                     throw Error('Choose the Alola database pack. Use Check lorebook for World Info.');
                 const next = validate(JSON.parse(await file.text()));
                 if (next.schema === 2) {
                     const indexed = new Set((await catalog()).map((x) => x.slug));
                     if (next.records.some((x) => !indexed.has(x.slug)))
-                        throw Error('Unrecognized PokéAPI form in pack.');
+                        throw Error('Unrecognized PokÃ©API form in pack.');
                 }
                 if (
-                    (activeKey() === packKey && next.edition !== 'Alola 0.5') ||
-                    (activeKey() === oldKey && !['Alola 0.4.1', 'Alola 0.5'].includes(next.edition)) ||
+                    (activeKey() === packKey && !['Alola 0.5', 'Alola 0.6 RC1'].includes(next.edition)) ||
+                    (activeKey() === oldKey && !['Alola 0.4.1', 'Alola 0.5', 'Alola 0.6 RC1'].includes(next.edition)) ||
                     (activeKey() === fourKey && !next.special)
                 )
                     throw Error('Remove the current pack before switching to a previous pack.');
@@ -1092,7 +1092,7 @@ function show(tab = 'alola', term = '', filter = 'search') {
                 const key =
                     next.schema === 1
                         ? legacyKey
-                        : next.edition === 'Alola 0.5'
+                        : ['Alola 0.5', 'Alola 0.6 RC1'].includes(next.edition)
                           ? packKey
                           : next.edition === 'Alola 0.4.1'
                             ? oldKey
@@ -1119,10 +1119,10 @@ function show(tab = 'alola', term = '', filter = 'search') {
                     ? count +
                           ' forms saved to this ST account. ' +
                           (count === 220
-                              ? 'Passive pack · 0.2'
+                              ? 'Passive pack Â· 0.2'
                               : [packKey, oldKey, fourKey].includes(activeKey())
-                                ? database().special.length + ' special profiles · ' + database().edition
-                                : 'Alola pack · 0.3')
+                                ? database().special.length + ' special profiles Â· ' + database().edition
+                                : 'Alola pack Â· 0.3')
                     : 'Select the Alola 0.5 JSON from Files. It saves to this ST account.',
             ),
             input,
@@ -1186,7 +1186,7 @@ function show(tab = 'alola', term = '', filter = 'search') {
             make('h3', 'Ability Registry (0.6)'),
             note(
                 abReg
-                    ? abReg.abilities.length + ' abilities loaded · ' + abReg.version
+                    ? abReg.abilities.length + ' abilities loaded Â· ' + abReg.version
                     : 'Import MVE_0_6_Ability_Registry_RC1.json to unlock the Ability Dex and auto-linked ability context.',
             ),
             abInput,
@@ -1238,7 +1238,7 @@ function show(tab = 'alola', term = '', filter = 'search') {
                     if (f.size > 12000000) throw Error('File too large for this check.');
                     const issues = auditBook(JSON.parse(await f.text()), project());
                     info.textContent = issues.length
-                        ? issues.length + ' issues · ' + issues.slice(0, 5).join(' / ')
+                        ? issues.length + ' issues Â· ' + issues.slice(0, 5).join(' / ')
                         : 'All 218 passive headers match.' +
                           (project().some((r) => r.habitat) ? ' All 28 habitat references match.' : '') +
                           ' Rates, stats and effects were not checked.';
@@ -1255,16 +1255,16 @@ function show(tab = 'alola', term = '', filter = 'search') {
         const ids = await cachedIds();
         if (!current(id)) return;
         body.append(
-            make('h3', 'PokéAPI cache'),
+            make('h3', 'PokÃ©API cache'),
             note(
                 ids.size +
-                    ' records in this browser. Saved lookups work without PokéAPI while ST is available. Clearing site data can remove them.',
+                    ' records in this browser. Saved lookups work without PokÃ©API while ST is available. Clearing site data can remove them.',
             ),
         );
         if (ids.size)
             body.append(
                 button(
-                    'Clear PokéAPI cache',
+                    'Clear PokÃ©API cache',
                     async () => {
                         if (!confirm('Clear cached canon records for this browser at this ST address?'))
                             return;
@@ -1286,7 +1286,7 @@ function show(tab = 'alola', term = '', filter = 'search') {
     }
     async function browse(openExact = false) {
         const q = search.value.trim(),
-            id = start(note('Opening index…'));
+            id = start(note('Opening indexâ¦'));
         try {
             const [list, ids] = await Promise.all([catalog(), cachedIds()]);
             if (!current(id)) return;
@@ -1346,7 +1346,7 @@ function show(tab = 'alola', term = '', filter = 'search') {
                     const btn = button('', () => detail(row), 'mv-row');
                     btn.append(
                         make('span', row.name),
-                        make('small', (ids.has(row.id) ? 'Saved   ·   ' : '') + 'ID ' + row.id),
+                        make('small', (ids.has(row.id) ? 'Saved   Â·   ' : '') + 'ID ' + row.id),
                     );
                     body.append(btn);
                 }
@@ -1370,8 +1370,8 @@ function show(tab = 'alola', term = '', filter = 'search') {
     async function detail(form, refresh = false) {
         search.blur();
         const id = start(
-            button('‹ Results', () => browse(), 'mv-quiet'),
-            note('Looking up ' + form.name + '…'),
+            button('â¹ Results', () => browse(), 'mv-quiet'),
+            note('Looking up ' + form.name + 'â¦'),
         );
         let hit;
         try {
@@ -1379,7 +1379,7 @@ function show(tab = 'alola', term = '', filter = 'search') {
         } catch (e) {
             if (current(id))
                 body.replaceChildren(
-                    button('‹ Results', () => browse(), 'mv-quiet'),
+                    button('â¹ Results', () => browse(), 'mv-quiet'),
                     note(e.message),
                     button('Try again', () => detail(form), 'mv-action'),
                 );
@@ -1389,7 +1389,7 @@ function show(tab = 'alola', term = '', filter = 'search') {
         const { data, source } = hit;
         const controls = make('div', null, 'mv-split');
         controls.append(
-            button('‹ Results', () => browse(), 'mv-quiet'),
+            button('â¹ Results', () => browse(), 'mv-quiet'),
             button('Refresh', () => detail(form, true), 'mv-quiet'),
         );
         body.replaceChildren(
@@ -1412,12 +1412,12 @@ function show(tab = 'alola', term = '', filter = 'search') {
             card.replaceChildren(
                 make('small', old ? 'GEN VII ESTIMATE' : 'CURRENT CANON'),
                 topRow,
-                make('p', p.abilities.join(' · ')),
+                make('p', p.abilities.join(' Â· ')),
                 statBars(p.values),
                 note(
                     old
-                        ? 'Reconstructed from PokéAPI history. No UBS/UFM edits.'
-                        : 'PokéAPI default data. No UBS/UFM edits.',
+                        ? 'Reconstructed from PokÃ©API history. No UBS/UFM edits.'
+                        : 'PokÃ©API default data. No UBS/UFM edits.',
                 ),
             );
         }
@@ -1440,7 +1440,7 @@ function show(tab = 'alola', term = '', filter = 'search') {
             const group = data.moves.filter((m) => m.method === key),
                 wrap = make('details');
             wrap.open = key === 'level-up';
-            wrap.append(make('summary', title(key) + ' · ' + group.length));
+            wrap.append(make('summary', title(key) + ' Â· ' + group.length));
             for (const m of group) {
                 const row = make('div', null, 'mv-move');
                 row.append(make('span', m.name));
@@ -1476,13 +1476,13 @@ const { SlashCommandParser, SlashCommand, SlashCommandArgument, ARGUMENT_TYPE } 
 for (const [name, help] of Object.entries({
     mvability: 'Browse the Ability Registry or look up a specific ability.',
     mvcontext: 'Preview or enable mechanical context in this chat.',
-    mvhabitat: 'Find ordinary Alola locations by area, Pokémon or former scan target.',
+    mvhabitat: 'Find ordinary Alola locations by area, PokÃ©mon or former scan target.',
     mvforms: 'Browse special form profiles.',
     mvform: 'Return one exact special profile to STscript.',
     mve: 'Open the Alola Dex or look up an Alola form.',
     mvalola: 'Return a compact UBS/UFM profile without opening a panel.',
-    mvcanon: 'PokéAPI stats and USUM moves for a form or ID.',
-    mvdata: 'Return a compact PokéAPI line to STscript without opening a panel.',
+    mvcanon: 'PokÃ©API stats and USUM moves for a form or ID.',
+    mvdata: 'Return a compact PokÃ©API line to STscript without opening a panel.',
     mvdex: 'Browse the imported Alola database.',
     mvpassive: 'Look up an exact ordinary UBS/UFM form.',
     mvholders: 'Find exact passive holders in the Alola pack.',
