@@ -22,6 +22,10 @@ import {
     statNames,
     title,
     reference,
+    validateAbilities,
+    resolveAbility,
+    findAbilities,
+    abilityLine,
 } from './dex.js';
 import { cachedIds, loadForm, clearCache } from './storage.js';
 
@@ -30,7 +34,8 @@ const legacyKey = 'MVE.Alola.1',
     previousKey = 'MVE.Alola.2',
     fourKey = 'MVE.Alola.4',
     oldKey = 'MVE.Alola.41',
-    packKey = 'MVE.Alola.5';
+    packKey = 'MVE.Alola.5',
+    abilityKey = 'MVE.Abilities.6';
 let indexPromise, dialog;
 function catalog() {
     return (indexPromise ??= fetch(new URL('./catalog.json', import.meta.url))
@@ -56,6 +61,16 @@ function database() {
         cachedText = raw;
     }
     return cachedPack;
+}
+let cachedAb, cachedAbText;
+function abilities() {
+    const raw = ctx().accountStorage.getItem(abilityKey);
+    if (!raw) return null;
+    if (cachedAbText !== raw) {
+        cachedAb = validateAbilities(JSON.parse(raw));
+        cachedAbText = raw;
+    }
+    return cachedAb;
 }
 const pack = () => database()?.records ?? [];
 function make(tag, text, cls) {
@@ -110,7 +125,7 @@ function show(tab = 'alola', term = '', filter = 'search') {
         orb = make('span', null, 'mv-orb'),
         titles = make('div');
     orb.setAttribute('aria-hidden', 'true');
-    titles.append(make('small', 'ROTOM-DEX · MVE 0.5'), make('h2', 'Mega-Verse Dex'));
+    titles.append(make('small', 'ROTOM-DEX · MVE 0.6'), make('h2', 'Mega-Verse Dex'));
     brand.append(orb, titles);
     head.append(
         brand,
@@ -147,6 +162,32 @@ function show(tab = 'alola', term = '', filter = 'search') {
         ['context', 'Context'],
         ['saved', 'Storage'],
     ];
+    let mode = 'All',
+        abFilter = 'All',
+        sort = 'Dex',
+        local;
+    const project = () => (local ??= pack());
+
+    function abilityLinks(rawText, onReturn) {
+        const reg = abilities();
+        if (!reg || !rawText || rawText === 'None' || rawText === 'Pending') return make('span', rawText || 'None');
+        const parts = Array.isArray(rawText)
+            ? rawText
+            : String(rawText).split(/\s*\/\s*|\s+or\s+|\s*,\s*/i);
+        const wrap = make('span', null, 'mv-ab-wrap');
+        for (const part of parts) {
+            const labelText = part.trim();
+            if (!labelText) continue;
+            const hit = resolveAbility(reg, labelText);
+            if (hit) {
+                wrap.append(button(labelText, () => abilityCard(hit, onReturn), 'mv-ab-link'));
+            } else {
+                wrap.append(make('span', labelText));
+            }
+        }
+        return wrap;
+    }
+
     function select(next, value = '', kind = 'search') {
         tab = next;
         filter = kind;
@@ -175,16 +216,160 @@ function show(tab = 'alola', term = '', filter = 'search') {
         if (tab === 'context') return contextPanel();
         if (tab === 'saved') return storage();
         if (tab === 'alola') {
-            mode = 'All';
+            mode = kind === 'abilities' ? 'Abilities' : 'All';
+            if (mode === 'Abilities') return abilityList(Boolean(value));
             return alola(true);
         }
         return browse(Boolean(value));
     }
-    let mode = 'All',
-        sort = 'Dex',
-        local;
-    const project = () => (local ??= pack());
+
+    function abilityList(openExact = false, offset = 0) {
+        let reg;
+        try {
+            reg = abilities();
+        } catch (e) {
+            return fail(e);
+        }
+        if (!reg) {
+            start(
+                make('h3', 'Ability Registry'),
+                note('Import MVE_0_6_Ability_Registry_RC1.json in Storage to browse and auto-inject ability definitions.'),
+                button('Open storage', () => select('saved'), 'mv-action'),
+            );
+            return '';
+        }
+        search.hidden = false;
+        search.placeholder = 'Ability name, effect or holder';
+        search.setAttribute('aria-label', search.placeholder);
+        const q = search.value.trim();
+        if (openExact && q) {
+            const direct = resolveAbility(reg, q);
+            if (direct) return abilityCard(direct, () => abilityList(false, offset));
+        }
+        const found = findAbilities(reg, q, abFilter);
+        start();
+        const topChips = make('div', null, 'mv-chips');
+        topChips.append(
+            button('‹ UBS/UFM Dex', () => {
+                mode = 'All';
+                alola();
+            }, 'mv-quiet'),
+        );
+        for (const key of ['All', 'Original', 'Modified', 'Official', 'Review']) {
+            const b = button(
+                key,
+                () => {
+                    abFilter = key;
+                    abilityList();
+                },
+                abFilter === key ? 'mv-action' : '',
+            );
+            b.setAttribute('aria-pressed', String(abFilter === key));
+            topChips.append(b);
+        }
+        body.append(topChips);
+        if (reg.global_rules?.length) {
+            const rules = make('details');
+            rules.append(make('summary', 'Global Ability Rules (' + reg.global_rules.length + ')'));
+            for (const rule of reg.global_rules) rules.append(note(rule));
+            body.append(rules);
+        }
+        body.append(
+            make(
+                'small',
+                found.length + ' abilities · Registry ' + reg.version,
+            ),
+        );
+        if (!found.length) body.append(note('No matching abilities. Try All or a shorter search.'));
+        const list = make('div', null, 'mv-list');
+        for (const a of found) {
+            const b = button('', () => abilityCard(a, () => abilityList(false, body.scrollTop)), 'mv-special');
+            const left = make('span', a.name);
+            const snippet = a.replacement
+                ? 'Replaced by ' + a.replacement
+                : a.definition
+                  ? a.definition.slice(0, 88) + (a.definition.length > 88 ? '…' : '')
+                  : 'Standard Gen VII baseline';
+            left.append(make('small', snippet));
+            const badgeText =
+                a.classification === 'mega-verse-original'
+                    ? 'ORIGINAL'
+                    : a.classification === 'official-modified'
+                      ? 'MODIFIED'
+                      : a.classification === 'retired-migration-only'
+                        ? 'RETIRED'
+                        : 'CANON';
+            const badge = make('span', badgeText, 'mv-badge ' + a.classification);
+            b.append(left, badge, make('span', '›', 'mv-go'));
+            list.append(b);
+        }
+        body.append(list);
+        body.scrollTop = offset;
+        return '';
+    }
+
+    function abilityCard(a, onBack) {
+        search.blur();
+        search.hidden = true;
+        const top = make('div', null, 'mv-split');
+        top.append(
+            button('‹ Back', onBack || (() => abilityList()), 'mv-quiet'),
+            make('small', (a.id || 'ABILITY').toUpperCase()),
+        );
+        const card = make('article');
+        const headRow = make('div', null, 'mv-split');
+        const badgeText =
+            a.classification === 'mega-verse-original'
+                ? 'MEGA-VERSE ORIGINAL'
+                : a.classification === 'official-modified'
+                  ? 'OFFICIAL MODIFIED'
+                  : a.classification === 'retired-migration-only'
+                    ? 'RETIRED'
+                    : 'GEN VII BASELINE';
+        headRow.append(
+            make('span', badgeText, 'mv-badge ' + a.classification),
+            make('small', a.implementation_status || ''),
+        );
+        card.append(headRow);
+        if (a.replacement) {
+            card.append(make('b', 'Replaced by ' + a.replacement));
+        } else {
+            card.append(make('p', a.definition || 'Uses standard Generation VII mechanics with no Mega-Verse override.'));
+        }
+        if (a.definition_source) card.append(note('Source · ' + a.definition_source));
+        start(top, make('h2', a.name), card);
+
+        const dist = a.current_distribution || [];
+        if (dist.length) {
+            body.append(make('h3', 'Current Distribution (' + dist.length + ')'));
+            const list = make('div', null, 'mv-list');
+            const rows = project();
+            const specials = database()?.special ?? [];
+            for (const d of dist) {
+                const ord = rows.find((x) => x.form === d.form);
+                const sp = specials.find((x) => x.form === d.form);
+                const btn = button(
+                    '',
+                    () => {
+                        if (ord) profile(ord, 0);
+                        else if (sp) formCard(sp, 0);
+                    },
+                    'mv-special',
+                );
+                const left = make('span', d.form);
+                left.append(make('small', d.slot.toUpperCase()));
+                btn.append(left, make('span', ord || sp ? '›' : '', 'mv-go'));
+                list.append(btn);
+            }
+            body.append(list);
+        } else {
+            body.append(note('No active Alola 0.5 distribution recorded.'));
+        }
+        return abilityLine(a);
+    }
+
     function alola(openExact = false, offset = 0) {
+        if (mode === 'Abilities') return abilityList(openExact, offset);
         let rows;
         try {
             rows = project();
@@ -241,6 +426,15 @@ function show(tab = 'alola', term = '', filter = 'search') {
                 );
                 b.setAttribute('aria-pressed', String(mode === key));
                 controls.append(b);
+            }
+            if (abilities()) {
+                const abBtn = button('Abilities', () => {
+                    mode = 'Abilities';
+                    search.value = '';
+                    abilityList();
+                });
+                abBtn.setAttribute('aria-pressed', 'false');
+                controls.append(abBtn);
             }
             body.append(controls);
         } else
@@ -389,13 +583,17 @@ function show(tab = 'alola', term = '', filter = 'search') {
                     line = make('div', null, 'mv-split');
                 line.append(typePills(p.types), make('b', 'BST ' + bst(p)));
                 card.append(line, statBars(p.stats));
+                const returnHere = () => profile(r, offset);
                 for (const [k, name] of [
                     ['main', 'Main'],
                     ['hidden', 'Hidden'],
                     ['growth', 'Growth'],
                 ]) {
                     const section = make('div', null, 'mv-pair');
-                    section.append(make('small', name), make('span', desc(k, p[k])));
+                    section.append(
+                        make('small', name),
+                        k === 'growth' ? make('span', desc(k, p[k])) : abilityLinks(p[k], returnHere),
+                    );
                     card.append(section);
                 }
                 box.append(card);
@@ -404,15 +602,21 @@ function show(tab = 'alola', term = '', filter = 'search') {
                 if (r.byMain) {
                     const select = make('select');
                     select.setAttribute('aria-label', 'Main ability');
-                    const active = make('b');
+                    const active = make('div');
                     for (const option of [...p.main, p.hidden].filter(Boolean))
                         select.append(make('option', option));
                     select.onchange = () => {
-                        active.textContent = r.byMain[select.value];
+                        active.replaceChildren(abilityLinks(r.byMain[select.value], returnHere));
                     };
                     select.onchange();
                     passive.append(select, active);
-                } else passive.append(make('b', label(r) || 'None assigned'));
+                } else {
+                    passive.append(
+                        r.passives.length
+                            ? abilityLinks(r.passives, returnHere)
+                            : make('b', 'None assigned'),
+                    );
+                }
                 if (r.effect) passive.append(make('p', r.effect));
                 box.append(passive);
                 if (r.note) box.append(note(r.note));
@@ -612,7 +816,8 @@ function show(tab = 'alola', term = '', filter = 'search') {
         line.append(typePills(r.types), make('b', r.stats ? 'BST ' + bst(r) : 'Stats pending'));
         card.append(line);
         if (r.stats) card.append(statBars(r.stats));
-        for (const [label, value] of [
+        const returnHere = () => formCard(r, offset);
+        for (const [lbl, value] of [
             ['Origin', r.origin],
             ['Main', r.main],
             ['Passive', r.passive],
@@ -620,7 +825,12 @@ function show(tab = 'alola', term = '', filter = 'search') {
         ]) {
             if (!value) continue;
             const pair = make('div', null, 'mv-pair');
-            pair.append(make('small', label), make(label === 'Passive' ? 'b' : 'span', value));
+            pair.append(
+                make('small', lbl),
+                lbl === 'Main' || lbl === 'Passive'
+                    ? abilityLinks(value, returnHere)
+                    : make('span', value),
+            );
             card.append(pair);
         }
         start(top, make('h2', r.form), card);
@@ -699,6 +909,7 @@ function show(tab = 'alola', term = '', filter = 'search') {
             );
         const prefs = settings(c, data);
         const cap = maxTokens(c.maxContext);
+        const abReg = abilities();
         function save(changes) {
             if (!key || key !== scope(ctx())) return contextPanel();
             clear(ctx());
@@ -720,7 +931,9 @@ function show(tab = 'alola', term = '', filter = 'search') {
             bar,
             note(
                 key
-                    ? 'This chat only. Matching Dex facts go to your model with each reply. No chat messages are added.'
+                    ? 'This chat only. Matching Dex facts' +
+                          (abReg ? ' + custom/modified ability definitions' : '') +
+                          ' go to your model with each reply.'
                     : 'Open a character or group chat to enable injection. You can still test names below.',
             ),
         );
@@ -733,7 +946,7 @@ function show(tab = 'alola', term = '', filter = 'search') {
         const display = () => {
             const query = trial.value.trim();
             const list = query ? [{ mes: query }] : c.chat;
-            const plan = build(data, list, prefs, c.maxContext);
+            const plan = build(data, list, prefs, c.maxContext, abReg);
             result.replaceChildren(
                 make(
                     'small',
@@ -742,7 +955,8 @@ function show(tab = 'alola', term = '', filter = 'search') {
                         plan.size.toLocaleString() +
                         ' / ' +
                         plan.budget.toLocaleString() +
-                        ' tokens',
+                        ' tokens' +
+                        (plan.abilities.length ? ' · +' + plan.abilities.length + ' abilities' : ''),
                 ),
                 make(
                     'p',
@@ -834,7 +1048,7 @@ function show(tab = 'alola', term = '', filter = 'search') {
         }
         body.append(
             note(
-                'Pins come first. Up to 3 pins and 4 profiles total. Use exact form names. A sample replaces the message window for preview only. Token counts are estimated (~4 chars/token) and capped at 50% of active context.',
+                'Pins come first. Up to 3 pins and 4 profiles total. Custom/modified abilities auto-link when the Ability Registry is loaded. Token counts are estimated (~4 chars/token) and capped at 50% of active context.',
             ),
         );
         display();
@@ -932,6 +1146,67 @@ function show(tab = 'alola', term = '', filter = 'search') {
                             ctx().accountStorage.removeItem(activeKey());
                             clear(ctx());
                             local = null;
+                            storage();
+                        }
+                    },
+                    'mv-quiet',
+                ),
+            );
+
+        // Ability Registry Storage
+        let abReg = null;
+        try {
+            abReg = abilities();
+        } catch {
+            body.append(note('Invalid saved Ability Registry. Import a fresh copy.'));
+        }
+        const abInput = make('input');
+        abInput.type = 'file';
+        abInput.accept = '.json,application/json';
+        abInput.hidden = true;
+        const abMsg = note('');
+        abInput.onchange = async () => {
+            const file = abInput.files?.[0];
+            abInput.value = '';
+            if (!file) return;
+            try {
+                if (file.size > 4000000) throw Error('Ability Registry file is too large.');
+                const next = validateAbilities(JSON.parse(await file.text()));
+                if (!current(id)) return;
+                ctx().accountStorage.setItem(abilityKey, JSON.stringify(next));
+                cachedAb = null;
+                cachedAbText = null;
+                clear(ctx());
+                storage();
+            } catch (e) {
+                abMsg.textContent = e.message;
+            }
+        };
+        body.append(
+            make('h3', 'Ability Registry (0.6)'),
+            note(
+                abReg
+                    ? abReg.abilities.length + ' abilities loaded · ' + abReg.version
+                    : 'Import MVE_0_6_Ability_Registry_RC1.json to unlock the Ability Dex and auto-linked ability context.',
+            ),
+            abInput,
+            button(
+                abReg ? 'Replace Ability Registry' : 'Import Ability Registry',
+                () => abInput.click(),
+                abReg ? 'mv-quiet' : 'mv-action',
+            ),
+            abMsg,
+        );
+        if (abReg)
+            body.append(
+                button(
+                    'Remove Ability Registry',
+                    () => {
+                        if (confirm('Remove the Ability Registry from this ST account?')) {
+                            ctx().accountStorage.removeItem(abilityKey);
+                            cachedAb = null;
+                            cachedAbText = null;
+                            clear(ctx());
                             storage();
                         }
                     },
@@ -1181,6 +1456,7 @@ function show(tab = 'alola', term = '', filter = 'search') {
         filter = 'search';
         if (tab === 'forms') forms();
         else if (tab === 'canon') browse();
+        else if (mode === 'Abilities') abilityList();
         else alola();
     };
     search.onkeydown = (e) => {
@@ -1188,6 +1464,7 @@ function show(tab = 'alola', term = '', filter = 'search') {
             e.preventDefault();
             if (tab === 'forms') forms(true);
             else if (tab === 'canon') browse(true);
+            else if (mode === 'Abilities') abilityList(true);
             else alola(true);
         }
         e.stopPropagation();
@@ -1197,6 +1474,7 @@ function show(tab = 'alola', term = '', filter = 'search') {
 
 const { SlashCommandParser, SlashCommand, SlashCommandArgument, ARGUMENT_TYPE } = ctx();
 for (const [name, help] of Object.entries({
+    mvability: 'Browse the Ability Registry or look up a specific ability.',
     mvcontext: 'Preview or enable mechanical context in this chat.',
     mvhabitat: 'Find ordinary Alola locations by area, Pokémon or former scan target.',
     mvforms: 'Browse special form profiles.',
@@ -1218,12 +1496,15 @@ for (const [name, help] of Object.entries({
                 SlashCommandArgument.fromProps({
                     description: help,
                     typeList: ARGUMENT_TYPE.STRING,
-                    isRequired: !['mve', 'mvforms', 'mvdex', 'mvcontext'].includes(name),
+                    isRequired: !['mve', 'mvforms', 'mvdex', 'mvcontext', 'mvability'].includes(name),
                 }),
             ],
             callback: async (_, value) => {
                 const q = String(value ?? '').trim();
                 try {
+                    if (name === 'mvability') {
+                        return (await show('alola', q, 'abilities')) ?? '';
+                    }
                     if (name === 'mvcontext') {
                         show('context');
                         return '';
@@ -1282,5 +1563,5 @@ function mount() {
     menu.append(btn);
 }
 mount();
-install(ctx, database);
+install(ctx, database, abilities);
 ctx().eventSource.on(ctx().event_types.APP_READY, mount);
