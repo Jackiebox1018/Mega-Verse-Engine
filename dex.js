@@ -534,3 +534,104 @@ export function specialLine(r) {
         .filter(Boolean)
         .join(' · ');
 }
+
+// Ability Registry (MVE 0.6+)
+export function validateAbilities(data) {
+    if (!data || typeof data !== 'object' || !Array.isArray(data.abilities) || !data.abilities.length)
+        throw Error('Choose a valid MVE Ability Registry JSON.');
+    const seen = new Set();
+    for (const a of data.abilities) {
+        if (!a || typeof a.name !== 'string' || !a.name.trim())
+            throw Error('Invalid ability entry in registry.');
+        const key = clean(a.name);
+        if (!key || seen.has(key)) throw Error('Duplicate or invalid ability: ' + a.name);
+        seen.add(key);
+    }
+    return {
+        version: typeof data.version === 'string' ? data.version : '0.6',
+        status: typeof data.status === 'string' ? data.status : '',
+        global_rules: Array.isArray(data.global_rules) ? data.global_rules : [],
+        migration_aliases:
+            data.migration_aliases && typeof data.migration_aliases === 'object'
+                ? data.migration_aliases
+                : {},
+        retired_without_automatic_replacement: Array.isArray(data.retired_without_automatic_replacement)
+            ? data.retired_without_automatic_replacement
+            : [],
+        abilities: data.abilities,
+    };
+}
+
+let prevAbReg, prevAbIdx;
+export function abilityIndex(reg) {
+    if (!reg?.abilities) return null;
+    if (reg === prevAbReg) return prevAbIdx;
+    const byKey = new Map();
+    const aliases = new Map();
+    for (const a of reg.abilities) byKey.set(clean(a.name), a);
+    for (const [oldName, newName] of Object.entries(reg.migration_aliases || {})) {
+        aliases.set(clean(oldName), clean(newName));
+    }
+    for (const a of reg.abilities) {
+        if (a.replacement) aliases.set(clean(a.name), clean(a.replacement));
+    }
+    prevAbReg = reg;
+    return (prevAbIdx = { byKey, aliases });
+}
+
+export function resolveAbility(reg, name) {
+    const idx = abilityIndex(reg);
+    if (!idx) return null;
+    const raw = String(name || '')
+        .replace(/\s*\([^)]*\)\s*/g, ' ')
+        .replace(/^HA\s+/i, '')
+        .trim();
+    const key = clean(raw);
+    if (!key) return null;
+    const target = idx.aliases.get(key);
+    if (target && idx.byKey.has(target)) return idx.byKey.get(target);
+    return idx.byKey.get(key) ?? null;
+}
+
+export function findAbilities(reg, input, filter = 'All') {
+    if (!reg?.abilities) return [];
+    const q = clean(input);
+    const pred = {
+        All: (a) => a.classification !== 'retired-migration-only',
+        Original: (a) => a.classification === 'mega-verse-original',
+        Modified: (a) => a.classification === 'official-modified',
+        Official: (a) => a.classification === 'official-baseline',
+        Review: (a) =>
+            a.implementation_status === 'clarification-required' ||
+            String(a.implementation_status || '').includes('deferred'),
+    };
+    const list = reg.abilities.filter(pred[filter] || pred.All);
+    if (!q) return list;
+    const exactHit = list.filter((a) => clean(a.name) === q);
+    const others = list.filter((a) => {
+        if (exactHit.includes(a)) return false;
+        const holders = (a.current_distribution || []).map((d) => d.form).join(' ');
+        return [a.name, a.definition || '', a.classification || '', holders].some((v) =>
+            clean(v).includes(q),
+        );
+    });
+    return [...exactHit, ...others];
+}
+
+export function abilityLine(a) {
+    const tag =
+        a.classification === 'mega-verse-original'
+            ? 'Original'
+            : a.classification === 'official-modified'
+              ? 'Modified'
+              : a.classification === 'retired-migration-only'
+                ? 'Retired'
+                : 'Gen VII Baseline';
+    return [
+        a.name,
+        tag,
+        a.replacement ? 'Use ' + a.replacement : a.definition || 'Standard Generation VII effect.',
+    ]
+        .filter(Boolean)
+        .join(' · ');
+}
