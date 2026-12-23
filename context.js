@@ -42,7 +42,7 @@ function line(r, detailed) {
     }
     const value = [r.form + tag, types, stats, 'Main ' + main, 'Passive ' + passive, rule]
         .filter(Boolean)
-        .join(' · ');
+        .join(' \u00b7 ');
     return /[<>{}|\x00-\x1f]/.test(value) ? '' : value;
 }
 
@@ -80,7 +80,7 @@ function injectableAbility(a) {
 
 let previous, index;
 export function registry(pack) {
-    if (pack?.edition !== 'Alola 0.5') return null;
+    if (!['Alola 0.5', 'Alola 0.6 RC1'].includes(pack?.edition)) return null;
     if (pack === previous) return index;
     const names = new Map(),
         aliases = new Map();
@@ -97,7 +97,7 @@ export function registry(pack) {
         if (row) names.set(r.form, r);
         add(r.form, row); // Suppress the shorter base name even when the exact profile is unavailable.
         if (r.form.startsWith('Redux Mega ')) add('Mega Redux ' + r.form.slice(11), row);
-        if (r.form.endsWith(' · Venerated')) add('Venerated ' + r.form.split(' ·')[0], row);
+        if (r.form.endsWith(' \u00b7 Venerated')) add('Venerated ' + r.form.split(' \u00b7')[0], row);
         const lycan = r.form.match(/^Lycanroc (Midday|Dusk|Midnight)$/);
         if (lycan) add(lycan[1] + ' Lycanroc', row);
 
@@ -219,7 +219,7 @@ export function build(pack, chat, prefs, maxContext = 0, abilityReg = null) {
                 const entry = resolveAbility(abilityReg, abName);
                 if (!injectableAbility(entry) || seenAb.has(entry.name)) continue;
                 seenAb.add(entry.name);
-                const abLine = 'Ability · ' + entry.name + ': ' + entry.definition;
+                const abLine = 'Ability \u00b7 ' + entry.name + ': ' + entry.definition;
                 const proposal = result.text + '\n' + abLine;
                 const size = tokens(proposal);
                 if (size > budget) continue;
