@@ -1,4 +1,4 @@
-import { clean, resolved } from './dex.js';
+import { clean, resolved, resolveAbility } from './dex.js';
 
 export const slot = 'mve_ubsufm_reference';
 const tokens = (s) => (s ? Math.ceil(new TextEncoder().encode(s).length / 4) : 0);
@@ -44,6 +44,38 @@ function line(r, detailed) {
         .filter(Boolean)
         .join(' · ');
     return /[<>{}|\x00-\x1f]/.test(value) ? '' : value;
+}
+
+function rowAbilityNames(r) {
+    const names = [];
+    if (r.base) {
+        const p = resolved(r);
+        if (Array.isArray(p.main)) names.push(...p.main);
+        if (p.hidden) names.push(p.hidden);
+        if (Array.isArray(r.passives)) names.push(...r.passives);
+    } else {
+        for (const field of [r.main, r.passive]) {
+            if (!field || field === 'Pending' || field === 'None') continue;
+            for (const part of String(field).split(/\s+or\s+|\s*\/\s*|\s*,\s*/i)) {
+                const cleaned = part
+                    .replace(/^HA\s+/i, '')
+                    .replace(/\s*\([^)]*\)\s*/g, '')
+                    .trim();
+                if (cleaned) names.push(cleaned);
+            }
+        }
+    }
+    return names;
+}
+
+function injectableAbility(a) {
+    if (!a || !a.definition) return false;
+    if (a.classification === 'retired-migration-only') return false;
+    if (a.classification === 'official-baseline' && !a.definition) return false;
+    const st = String(a.implementation_status || '');
+    if (st.includes('deferred') || st === 'retired') return false;
+    if (a.definition.length > 260) return false;
+    return !/[<>{}|\x00-\x1f]/.test(a.definition);
 }
 
 let previous, index;
@@ -144,11 +176,11 @@ export function maxTokens(maxContext = 0) {
     return maxContext > 0 ? Math.max(1, Math.floor(maxContext / 2)) : 0;
 }
 
-export function build(pack, chat, prefs, maxContext = 0) {
+export function build(pack, chat, prefs, maxContext = 0, abilityReg = null) {
     const idx = registry(pack);
     const cap = maxTokens(maxContext);
     const budget = cap > 0 ? Math.min(prefs.limit, cap) : prefs.limit;
-    const result = { text: '', used: [], skipped: [], size: 0, budget };
+    const result = { text: '', used: [], abilities: [], skipped: [], size: 0, budget };
     if (!idx) return result;
     const candidates = new Set(prefs.pins);
     if (prefs.depth) {
@@ -159,11 +191,12 @@ export function build(pack, chat, prefs, maxContext = 0) {
         }
         for (const m of messages) for (const n of mentions(idx, m.mes)) candidates.add(n);
     }
+    const includedRows = [];
     for (const name of candidates) {
         const row = idx.names.get(name);
         if (!row) continue;
         let included = false;
-        if (result.used.length < 6)
+        if (result.used.length < 4)
             for (const detailed of [true, false]) {
                 const profile = line(row, detailed);
                 if (!profile) continue;
@@ -173,10 +206,28 @@ export function build(pack, chat, prefs, maxContext = 0) {
                 result.text = proposal;
                 result.size = size;
                 result.used.push(name);
+                includedRows.push(row);
                 included = true;
                 break;
             }
         if (!included) result.skipped.push(name);
+    }
+    if (abilityReg && includedRows.length) {
+        const seenAb = new Set();
+        for (const row of includedRows) {
+            for (const abName of rowAbilityNames(row)) {
+                const entry = resolveAbility(abilityReg, abName);
+                if (!injectableAbility(entry) || seenAb.has(entry.name)) continue;
+                seenAb.add(entry.name);
+                const abLine = 'Ability · ' + entry.name + ': ' + entry.definition;
+                const proposal = result.text + '\n' + abLine;
+                const size = tokens(proposal);
+                if (size > budget) continue;
+                result.text = proposal;
+                result.size = size;
+                result.abilities.push(entry.name);
+            }
+        }
     }
     return result;
 }
@@ -205,7 +256,7 @@ export function settings(ctx, pack) {
         enabled: data?.enabled === true && !!idx,
         depth: [0, 1, 2, 4].includes(data?.depth) ? data.depth : 2,
         limit,
-        pins: [...new Set(pins.filter((n) => idx?.names.has(n)))].slice(0, 6),
+        pins: [...new Set(pins.filter((n) => idx?.names.has(n)))].slice(0, 3),
     };
 }
 
@@ -213,7 +264,7 @@ export function clear(ctx) {
     if (ctx.extensionPrompts?.[slot]) delete ctx.extensionPrompts[slot];
 }
 
-export function install(getContext, getPack) {
+export function install(getContext, getPack, getAbilities) {
     const ctx = getContext();
     const events = ctx.eventTypes || ctx.event_types;
     for (const name of ['GENERATION_STARTED', 'GENERATION_STOPPED', 'GENERATION_ENDED', 'CHAT_CHANGED']) {
@@ -231,7 +282,8 @@ export function install(getContext, getPack) {
             const pack = getPack();
             const prefs = settings(c, pack);
             if (!prefs.enabled) return;
-            const data = build(pack, chat, prefs, maxContext);
+            const abReg = getAbilities ? getAbilities() : null;
+            const data = build(pack, chat, prefs, maxContext, abReg);
             // In-chat system at depth one, excluded from World Info scanning.
             if (data.text) c.setExtensionPrompt(slot, data.text, 1, 1, false, 0);
         } catch {
