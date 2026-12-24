@@ -30,6 +30,7 @@ import {
     mergeMoves,
     findMoves,
     moveLine,
+    moveInteractions,
 } from './dex.js';
 import { cachedIds, loadForm, loadMove, warmMoveCache, getCachedMoves, clearCache, getMoveCatalog, loadMoveCatalog } from './storage.js';
 
@@ -140,7 +141,7 @@ function show(tab = 'alola', term = '', filter = 'search') {
         orb = make('span', null, 'mv-orb'),
         titles = make('div');
     orb.setAttribute('aria-hidden', 'true');
-    titles.append(make('small', 'ROTOM-DEX \u00b7 MVE 0.8.0.1'), make('h2', 'Mega-Verse Dex'));
+    titles.append(make('small', 'ROTOM-DEX \u00b7 MVE 0.8.1'), make('h2', 'Mega-Verse Dex'));
     brand.append(orb, titles);
     head.append(
         brand,
@@ -377,6 +378,16 @@ function show(tab = 'alola', term = '', filter = 'search') {
         if (m.effect) card.append(make('p', m.effect));
         start(top, make('h2', m.name), card);
         if (m.note) body.append(note(m.note));
+        const interactions = moveInteractions(m, abilities());
+        if (interactions.length) {
+            const panel = make('article');
+            panel.append(make('h3', 'Potential ability interactions'), note('Conditional on the actual ability, target and battle state. Independent offensive bonuses add under Rule 6.'));
+            for (const row of interactions) {
+                panel.append(make('p', row.name + ' · ' + row.role + ': ' + row.effect));
+                if (row.definition) panel.append(make('small', row.definition));
+            }
+            body.append(panel);
+        }
         return moveLine(m);
     }
 

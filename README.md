@@ -1,4 +1,4 @@
-# Mega-Verse Engine 0.8.0 — Move Dex preview
+# Mega-Verse Engine 0.8.1 — Classification integration
 
 A SillyTavern extension for Pokémon Ultra Blazing Sun / Ultra Full Moon (UBS/UFM). The Rotom-Dex interface combines regional profiles, special forms, ability and passive definitions, reviewed moves, PokéAPI references and optional battle-context injection.
 
@@ -6,7 +6,7 @@ A SillyTavern extension for Pokémon Ultra Blazing Sun / Ultra Full Moon (UBS/UF
 
 1. Back up the active extension folder and exported databases.
 2. Replace the seven extension files (index.js, dex.js, storage.js, context.js, style.css, catalog.json, manifest.json) in the existing extension folder. Do not create a second active copy.
-3. Restart SillyTavern and reload the browser. Verify the header reads MVE 0.8.0.
+3. Restart SillyTavern and reload the browser. Verify the header reads MVE 0.8.1.
 4. Existing working imports may be retained. For a fresh installation, import the three included JSON packs through Storage: Alola RC1, Ability Registry 0.6.1 and Move Registry 0.7.6. Do not import the Redux prose lorebook as a database.
 5. Open UBS/UFM → Moves → Load complete canonical name index. Internet access to PokéAPI is required. The name index is session-only; individual details use the existing IndexedDB cache.
 
@@ -31,3 +31,10 @@ If the header still reads 0.6 or 0.7.6.1, verify the active extension folder and
 ## Roadmap
 
 0.8.0: canonical name discovery (preview). 0.8.1: classification integration. 0.8.2: approved learnsets. 0.8.3: context injection improvements and live validation.
+
+## 0.8.0.1 hotfix
+Preserves exact PokéAPI slugs, including double hyphens in generic Z-Move variants. Physical and special variants remain separate. Existing databases are unchanged.
+
+## 0.8.1 classification integration
+
+Move cards show potential attacker/defender ability interactions and active registry definitions. Approved registry tags and horn/piercing/drilling/slicing rules are combined with a curated positive canonical tag list; it is not exhaustive. Missing tags do not establish ineligibility. Generic Z-Moves and known signature Z-Moves do not inherit ordinary classification benefits. OHKO moves retain tags but only the normal No Guard interaction is suggested. Fixed multihit moves do not receive Skill Link suggestions. Context adds conditional hints only for abilities already injected, within the existing budget. This is reference guidance, not a battle simulator. Rule 6 adds independent eligible offensive bonuses once. Battle Armor has a discrepancy between audit notes and the bundled registry; no mechanical change is applied. Historical metadata and full learnsets remain pending.

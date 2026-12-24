@@ -690,6 +690,54 @@ export function validateMoves(data) {
     };
 }
 
+// Curated positive classifications; absence is not proof of ineligibility.
+const canonicalTags = {
+    slicing: 'Air Cutter|Air Slash|Aerial Ace|Cut|Fury Cutter|Leaf Blade|Night Slash|Psycho Cut|Razor Leaf|Razor Shell|Sacred Sword|Secret Sword|Slash|X-Scissor|Solar Blade|Cross Poison|Shadow Claw',
+    contact: 'Tackle|Scratch|Pound|Quick Attack|Horn Attack|Horn Drill|Megahorn|Horn Leech|Smart Strike|Peck|Fury Attack|Poison Jab|Drill Peck|Drill Run|Shadow Claw|Leaf Blade|Night Slash|Slash|X-Scissor|Sacred Sword|Razor Shell|Bite|Crunch|Fire Fang|Ice Fang|Thunder Fang|Poison Fang|Hyper Fang|Jaw Lock|Fire Punch|Ice Punch|Thunder Punch|Mach Punch|Bullet Punch|Drain Punch|Power-Up Punch|Focus Punch|Double Iron Bash|Body Press|Close Combat|U-turn|Multi-Attack',
+    biting: 'Bite|Crunch|Fire Fang|Ice Fang|Thunder Fang|Poison Fang|Hyper Fang|Jaw Lock|Psychic Fangs',
+    punching: 'Fire Punch|Ice Punch|Thunder Punch|Mach Punch|Bullet Punch|Drain Punch|Power-Up Punch|Focus Punch|Dizzy Punch|Comet Punch|Dynamic Punch|Hammer Arm|Ice Hammer|Mega Punch|Meteor Mash|Shadow Punch|Sky Uppercut|Double Iron Bash',
+    sound: 'Growl|Roar|Sing|Supersonic|Screech|Snore|Uproar|Hyper Voice|Metal Sound|Grass Whistle|Bug Buzz|Chatter|Round|Echoed Voice|Relic Song|Snarl|Boomburst|Disarming Voice|Noble Roar|Parting Shot|Perish Song|Heal Bell|Confide|Sparkling Aria',
+    pulse: 'Aura Sphere|Dark Pulse|Dragon Pulse|Water Pulse|Heal Pulse|Origin Pulse',
+    multihit: 'Barrage|Bullet Seed|Comet Punch|Double Slap|Fury Attack|Fury Swipes|Icicle Spear|Pin Missile|Rock Blast|Spike Cannon|Tail Slap|Arm Thrust|Bone Rush|Water Shuriken',
+    'fixed-multihit': 'Bonemerang|Double Kick|Dual Chop|Gear Grind|Twineedle|Double Hit|Double Iron Bash|Triple Kick',
+    ohko: 'Fissure|Guillotine|Horn Drill|Sheer Cold',
+};
+const canonicalTagIndex = new Map();
+for (const [tag, names] of Object.entries(canonicalTags)) for (const name of names.split('|')) {
+    const key = clean(name); if (!canonicalTagIndex.has(key)) canonicalTagIndex.set(key, []);
+    canonicalTagIndex.get(key).push(tag);
+}
+export function isZMove(m) {
+    return m?.origin === 'original_z' || (Number(m?.id) >= 622 && Number(m?.id) <= 657) ||
+        ['Sinister Arrow Raid', "Let's Snuggle Forever", 'Guardian of Alola'].some(n => clean(n) === clean(m?.name));
+}
+const signatureZ = new Set('Catastropika|Stoked Sparksurfer|Extreme Evoboost|Pulverizing Pancake|Genesis Supernova|Malicious Moonsault|Oceanic Operetta|Soul-Stealing 7-Star Strike|Clangorous Soulblaze|Splintered Stormshards|Searing Sunraze Smash|Menacing Moonraze Maelstrom|Light That Burns the Sky|Ten Million Volt Thunderbolt|10 000 000 Volt Thunderbolt|Twinkle Tackle|Never-Ending Nightmare'.split('|').map(clean));
+export function classifyMove(m) {
+    if (isZMove(m) || signatureZ.has(clean(m.name))) return {...m, tags: [...new Set([...(m.tags || []), 'z-move'])]};
+    const tags = new Set([...(m.tags || []), ...(canonicalTagIndex.get(clean(m.name)) || [])]);
+    if (tags.has('fixed-multihit')) tags.add('multihit');
+    return {...m, tags:[...tags]};
+}
+export function moveInteractions(m, abilityReg = null) {
+    const tags = new Set(m.tags || []), rows = [], damaging = ['physical','special','adaptive'].includes(clean(m.category));
+    const add = (name, role, effect) => rows.push({name, role, effect, definition: resolveAbility(abilityReg,name)?.definition || null});
+    if (tags.has('z-move')) return rows;
+    if (tags.has('ohko')) { add('No Guard','Either','Normal OHKO accuracy interaction remains legal; custom classification benefits excluded.'); return rows; }
+    if (damaging && tags.has('slicing')) { add('Sharpness','Attacker','×1.5 damage'); add('Shell Armor','Defender','Consult active registry for slicing mitigation.'); add('Battle Armor','Defender','Audit notes specify slicing mitigation; installed registry differs. Review required.'); }
+    if (damaging && tags.has('horn')) add('Mighty Horn','Attacker','×1.5 damage');
+    if (damaging && tags.has('piercing')) add('Impale','Attacker','×1.3 damage');
+    if (damaging && (tags.has('piercing') || tags.has('drilling'))) add('Piercing Drill','Attacker','Full damage through protection; ignores additional protection effects.');
+    else if (damaging && tags.has('contact')) add('Piercing Drill','Attacker','25% damage through protection; additional effects retained.');
+    if (tags.has('sound')) { if (damaging) { add('Punk Rock','Attacker','×1.3 damage'); add('Punk Rock','Defender','Halves sound damage'); } add('Soundproof','Defender','Blocks sound moves from others'); add('Noise Cancel','Defender','Blocks sound moves from others'); }
+    if (damaging && tags.has('contact')) { add('Tough Claws','Attacker','×1.3 damage'); add('Fluffy','Defender','Halves contact damage; Fire modifier separate'); add('Iron Barbs','Defender','Contact retaliation'); add('Rough Skin','Defender','Contact retaliation'); }
+    if (damaging && tags.has('biting')) add('Strong Jaw','Attacker','×1.5 damage');
+    if (damaging && tags.has('punching')) add('Iron Fist','Attacker','×1.2 damage');
+    if (tags.has('pulse') && (damaging || clean(m.name)==='heal pulse')) add('Mega Launcher','Attacker',damaging?'×1.5 damage':'×1.5 recovery');
+    if (tags.has('multihit') && !tags.has('fixed-multihit')) add('Skill Link','Attacker','Maximum hits if eligible variable-hit move');
+    return rows;
+}
+export function additiveOffense(bonuses) { return 1 + bonuses.reduce((sum, multiplier) => sum + multiplier - 1, 0); }
+
 export function mergeMoves(reg, cached = []) {
     const map = new Map();
     for (const m of cached) if (m?.name) map.set(clean(m.name), m);
@@ -704,6 +752,7 @@ export function mergeMoves(reg, cached = []) {
             if (m) map.set(key, {...m, tags: [...new Set([...(m.tags || []), tag])]});
         }
     }
+    for (const [key, m] of map) map.set(key, classifyMove(m));
     return map;
 }
 
