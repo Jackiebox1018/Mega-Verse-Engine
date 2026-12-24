@@ -1,10 +1,10 @@
 // Files contain data only. No user query or imported text is ever interpolated into a URL.
 export const clean = (s) =>
     String(s ?? '')
-        .replaceAll('♀', ' f')
-        .replaceAll('♂', ' m')
+        .replaceAll('\u2640', ' f')
+        .replaceAll('\u2642', ' m')
         .normalize('NFKD')
-        .replace(/[\u0300-\u036f’.']/g, '')
+        .replace(/[\u0300-\u036f\u2019.']/g, '')
         .toLowerCase()
         .replace(/[^a-z0-9]+/g, ' ')
         .trim();
@@ -97,10 +97,10 @@ export function passives(records, input, mode = 'form') {
 export const label = (r) =>
     r.byMain
         ? Object.entries(r.byMain)
-              .map(([a, p]) => a + ' → ' + p)
-              .join(' · ')
+              .map(([a, p]) => a + ' \u2192 ' + p)
+              .join(' \u00b7 ')
         : r.passives.join(' or ') + (r.condition ? ' (' + r.condition + ')' : '');
-export const summary = (rows) => rows.map((r) => r.form + ' — ' + label(r)).join('\n');
+export const summary = (rows) => rows.map((r) => r.form + ' \u2014 ' + label(r)).join('\n');
 const gen = (row) => Number(row.generation?.url?.match(/generation\/(\d+)\/?$/)?.[1]);
 function historical(base, past, key, field) {
     const slots = new Map(base.map((row) => [key(row), row]));
@@ -128,7 +128,7 @@ function profile(data, old) {
 }
 export function compact(raw, form) {
     if (raw.id !== form.id || raw.name !== form.slug || !Array.isArray(raw.moves))
-        throw Error('PokéAPI record mismatch');
+        throw Error('Pok\u00e9API record mismatch');
     const moves = [];
     for (const m of raw.moves)
         for (const v of m.version_group_details) {
@@ -153,20 +153,46 @@ export function compact(raw, form) {
         moves,
     };
 }
+export function compactMove(raw) {
+    if (!Number.isInteger(raw?.id) || typeof raw.name !== 'string')
+        throw Error('Invalid Pok\u00e9API move data');
+    const en =
+        (raw.effect_entries || []).find((e) => e.language?.name === 'en') ||
+        (raw.flavor_text_entries || []).find((e) => e.language?.name === 'en');
+    const rawText = (en?.short_effect || en?.effect || en?.flavor_text || '')
+        .replace(/\$effect_chance/g, String(raw.effect_chance ?? ''))
+        .replace(/\s+/g, ' ')
+        .trim();
+    return {
+        id: raw.id,
+        slug: raw.name,
+        name: title(raw.name),
+        type: title(raw.type?.name || 'normal'),
+        category: title(raw.damage_class?.name || 'status'),
+        power: raw.power ?? null,
+        accuracy: raw.accuracy ?? null,
+        pp: raw.pp ?? null,
+        priority: raw.priority ?? 0,
+        classification: 'official-baseline',
+        tags: [],
+        effect: rawText || 'Standard Generation VII move effect.',
+        when: Date.now(),
+    };
+}
 export function reference(data, old = true) {
     const p = old && data.gen7 ? data.gen7 : data.current;
     return (
-        'PokéAPI · ' +
+        'Pok\u00e9API \u00b7 ' +
         (p === data.gen7 ? 'Gen VII estimate' : 'current') +
-        ' · ' +
+        ' \u00b7 ' +
         data.name +
-        ' · ' +
+        ' \u00b7 ' +
         p.types.join('/') +
-        ' · ' +
+        ' \u00b7 ' +
         p.values.join('/') +
         ' (BST ' +
         p.total +
-        ') · ' +
+        ') \u00b7 ' +
         p.abilities.join(', ')
     );
 }
@@ -177,6 +203,7 @@ const allTypes = new Set(
         ' ',
     ),
 );
+const currentEditions = ['Alola 0.5', 'Alola 0.6 RC1'];
 function requirePack(test, field) {
     if (!test) throw Error('Check the Alola pack. Invalid or conflicting ' + field + '.');
 }
@@ -268,7 +295,7 @@ export function validate(data) {
             r.review =
                 'One main ability repeats the fixed passive. Check the assignment before combining their effects.';
     }
-    if (data.special !== undefined || ['Alola 0.4', 'Alola 0.4.1', 'Alola 0.5'].includes(data.edition))
+    if (data.special !== undefined || ['Alola 0.4', 'Alola 0.4.1', ...currentEditions].includes(data.edition))
         validateSpecial(data.special);
     requirePack(numbers.size === 403, 'regional coverage');
     for (const r of data.records)
@@ -277,7 +304,7 @@ export function validate(data) {
                 p.evo.every(([n]) => n !== r.form && names.has(n)),
                 r.form + ' evolution target',
             );
-    if (['Alola 0.4.1', 'Alola 0.5'].includes(data.edition)) {
+    if (['Alola 0.4.1', ...currentEditions].includes(data.edition)) {
         const sites = data.records.filter((r) => r.habitat);
         requirePack(
             sites.length === 28 && new Set(sites.map((r) => r.habitat.uid)).size === 28,
@@ -306,7 +333,7 @@ export function validate(data) {
     }
     for (const r of [...data.records, ...(data.special ?? [])])
         requirePack(r.proposal === undefined || safe(r.proposal), 'review note');
-    if (data.edition === 'Alola 0.5') {
+    if (currentEditions.includes(data.edition)) {
         requirePack(Array.isArray(data.localForms) && data.localForms.length === 2, 'local forms');
         for (const r of data.localForms) {
             requirePack(
@@ -340,19 +367,19 @@ export function habitats(rows, query) {
 }
 export const habitatLine = (h) =>
     h.island +
-    ' · ' +
+    ' \u00b7 ' +
     h.place +
-    ' · ' +
+    ' \u00b7 ' +
     h.method +
-    ' · ' +
+    ' \u00b7 ' +
     h.mon +
     ' ' +
     h.rate +
-    '% · Lv' +
+    '% \u00b7 Lv' +
     h.level +
-    ' · Both versions, day/night' +
-    (h.redux ? ' · After Flying Trial 4% ordinary + 1% Redux' : '') +
-    ' · UID ' +
+    ' \u00b7 Both versions, day/night' +
+    (h.redux ? ' \u00b7 After Flying Trial 4% ordinary + 1% Redux' : '') +
+    ' \u00b7 UID ' +
     h.uid;
 export const bst = (p) => p.stats.reduce((a, b) => a + b, 0);
 export function matchAlola(rows, input, options = 'search') {
@@ -386,7 +413,7 @@ export function matchAlola(rows, input, options = 'search') {
     });
     return [...exactRows, ...other];
 }
-export const evoLabel = (pair) => pair[0] + ' · ' + pair[1];
+export const evoLabel = (pair) => pair[0] + ' \u00b7 ' + pair[1];
 export function alolaLine(r) {
     if (!r.base) return summary([r]);
     const p = resolved(r);
@@ -395,14 +422,14 @@ export function alolaLine(r) {
         r.form,
         p.types.join('/'),
         p.stats.join('/') + ' (BST ' + bst(p) + ')',
-        'Main ' + p.main.join(' or ') + (p.hidden ? ' · HA ' + p.hidden : ''),
+        'Main ' + p.main.join(' or ') + (p.hidden ? ' \u00b7 HA ' + p.hidden : ''),
         'Passive ' + (label(r) || 'none assigned'),
         p.growth + ' growth',
         ...p.evo.map(evoLabel),
         r.review || '',
     ]
         .filter(Boolean)
-        .join(' · ');
+        .join(' \u00b7 ');
 }
 export function auditBook(book, rows) {
     if (!book?.entries || !String(book.name).startsWith('UBS_UFM_Base_2_2'))
@@ -419,7 +446,7 @@ export function auditBook(book, rows) {
                 !e.content.includes('Midday alone has Hyper Cutter') ||
                 !e.content.includes('Midnight and Dusk retain Inner Focus')
             )
-                issues.push('Check Lycanroc’s three forms.');
+                issues.push('Check Lycanroc\u2019s three forms.');
             continue;
         }
         const m = e.content.match(
@@ -437,7 +464,7 @@ export function auditBook(book, rows) {
             continue;
         }
         const expected = row.passives.join(' or ') + (row.condition ? ' (' + row.condition + ')' : '');
-        if (expected !== m[3]) issues.push(m[2] + ' · pack ' + expected + ' / book ' + m[3]);
+        if (expected !== m[3]) issues.push(m[2] + ' \u00b7 pack ' + expected + ' / book ' + m[3]);
     }
     for (let i = 9950001; i <= 9950218; i++) if (!seen.has(i)) issues.push('Missing or disabled UID ' + i);
     for (const { habitat: h } of rows.filter((r) => r.habitat)) {
@@ -448,7 +475,7 @@ export function auditBook(book, rows) {
             !entry.content?.includes('0.4.1') ||
             !entry.content?.includes(h.mon + ' ') ||
             !book.entries[9982001]?.content?.includes(
-                h.place + ' · ' + h.mon + ' · ' + h.method + ' · Lv' + h.level + ' · UID' + h.uid,
+                h.place + ' \u00b7 ' + h.mon + ' \u00b7 ' + h.method + ' \u00b7 Lv' + h.level + ' \u00b7 UID' + h.uid,
             )
         )
             issues.push('Check habitat UID ' + h.uid + ' for ' + h.mon);
@@ -532,7 +559,7 @@ export function specialLine(r) {
         'UID ' + r.source,
     ]
         .filter(Boolean)
-        .join(' · ');
+        .join(' \u00b7 ');
 }
 
 // Ability Registry (MVE 0.6+)
@@ -633,5 +660,64 @@ export function abilityLine(a) {
         a.replacement ? 'Use ' + a.replacement : a.definition || 'Standard Generation VII effect.',
     ]
         .filter(Boolean)
-        .join(' · ');
+        .join(' \u00b7 ');
+}
+
+// Move Registry (MVE 0.6+)
+export function validateMoves(data) {
+    if (!data || typeof data !== 'object' || !Array.isArray(data.moves) || !data.moves.length)
+        throw Error('Choose a valid MVE Move Registry JSON.');
+    const seen = new Set();
+    for (const m of data.moves) {
+        if (!m || typeof m.name !== 'string' || !m.name.trim())
+            throw Error('Invalid move entry in registry.');
+        const key = clean(m.name);
+        if (!key || seen.has(key)) throw Error('Duplicate or invalid move: ' + m.name);
+        seen.add(key);
+    }
+    return {
+        version: typeof data.version === 'string' ? data.version : '0.6',
+        max_canonical_move_id: Number.isInteger(data.max_canonical_move_id) ? data.max_canonical_move_id : 741,
+        excluded_moves: Array.isArray(data.excluded_moves) ? data.excluded_moves : ['Double Iron Bash'],
+        moves: data.moves,
+    };
+}
+
+export function mergeMoves(reg, cached = []) {
+    const map = new Map();
+    for (const m of cached) if (m?.name) map.set(clean(m.name), m);
+    for (const m of reg?.moves || []) if (m?.name) map.set(clean(m.name), m);
+    return map;
+}
+
+export function findMoves(reg, cached, input, filter = 'All') {
+    const all = [...mergeMoves(reg, cached).values()].sort((a, b) => a.name.localeCompare(b.name));
+    const q = clean(input);
+    const pred = {
+        All: () => true,
+        Original: (m) => m.classification === 'mega-verse-original',
+        Modified: (m) => m.classification === 'official-modified',
+        Tagged: (m) => Array.isArray(m.tags) && m.tags.length > 0,
+        Canon: (m) => m.classification === 'official-baseline',
+    };
+    const list = all.filter(pred[filter] || pred.All);
+    if (!q) return list;
+    const exactHit = list.filter((m) => clean(m.name) === q);
+    const others = list.filter((m) => {
+        if (exactHit.includes(m)) return false;
+        return [m.name, m.type, m.category, ...(m.tags || []), m.effect || ''].some((v) =>
+            clean(v).includes(q),
+        );
+    });
+    return [...exactHit, ...others];
+}
+
+export function moveLine(m) {
+    const bp = m.power ? m.power + ' BP' : m.category === 'Status' ? 'Status' : '\u2014 BP';
+    const acc = m.accuracy ? m.accuracy + '%' : '\u2014';
+    const prio = m.priority ? (m.priority > 0 ? '+' + m.priority : m.priority) + ' prio' : '';
+    const tags = m.tags?.length ? '[' + m.tags.join(', ') + ']' : '';
+    return [m.name, m.type, m.category, bp, acc, prio, tags, m.effect]
+        .filter(Boolean)
+        .join(' \u00b7 ');
 }
