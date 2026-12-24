@@ -1,4 +1,4 @@
-import { abilityOptions, synergy } from './synergy.js';
+import { abilityOptions, synergy, analyzeMove } from './synergy.js';
 import { resolveRedux, groupLearnset } from './learnsets.js';
 import { build, clear, settings, scope, registry, install, maxTokens } from './context.js';
 import {
@@ -145,7 +145,7 @@ function show(tab = 'alola', term = '', filter = 'search') {
         orb = make('span', null, 'mv-orb'),
         titles = make('div');
     orb.setAttribute('aria-hidden', 'true');
-    titles.append(make('small', 'ROTOM-DEX \u00b7 MVE 0.8.5'), make('h2', 'Mega-Verse Dex'));
+    titles.append(make('small', 'ROTOM-DEX \u00b7 MVE 0.8.6'), make('h2', 'Mega-Verse Dex'));
     brand.append(orb, titles);
     head.append(
         brand,
@@ -707,7 +707,7 @@ function show(tab = 'alola', term = '', filter = 'search') {
         body.scrollTop = offset;
         return q ? summary(found.filter((r) => r.passives.length)) : '';
     }
-    function synergyPanel(rows, main, passive, byMain, back) {
+    function synergyPanel(rows, main, passive, byMain, back, stats, types) {
         const panel = make('article');
         panel.append(make('h3', 'Pokémon-specific synergy · Preview'), note('Select an ability and a source-listed move. Conditional effects are not assumed active; unsupported interactions are not ruled out.'));
         const choices = abilityOptions(main), select = make('select'), move = make('select'), result = make('div');
@@ -735,6 +735,48 @@ function show(tab = 'alola', term = '', filter = 'search') {
         },'mv-action');
         if(!names.length){panel.append(note('No source-listed moves available.'));return panel;}
         panel.append(make('small','Active main ability'),select,make('small','Source-listed move'),move,run,result);
+        const bulk=make('div'), progress=make('p'), output=make('div');
+        let cancelled=false;
+        const stop=button('Stop analysis',()=>{cancelled=true;stop.disabled=true;},'mv-quiet');
+        stop.disabled=true;
+        const all=button('Analyze entire source-listed movepool',async()=>{
+            all.disabled=true; stop.disabled=false; cancelled=false; select.disabled=true;
+            output.replaceChildren(); const selected=select.value, fixed=byMain?byMain[selected]:passive;
+            const groups=new Map(), failures=[]; let done=0, cursor=0;
+            try {
+                const reg=moveRegistry(), ar=abilities();
+                if(!ar||!reg) throw Error('Import current ability and move registries first.');
+                const cached=mergeMoves(reg,getCachedMoves());
+                const worker=async()=>{
+                    while(!cancelled && cursor<names.length && panel.isConnected){
+                        const name=names[cursor++];
+                        try {
+                            let m=cached.get(clean(name));
+                            if(!m||m.catalogOnly||!m.category||m.category==='Unresolved'){
+                                const {data}=await loadMove(name); m=mergeMoves(reg,[data]).get(clean(data.name))||data;
+                            }
+                            const x=analyzeMove(m,selected,fixed,ar,stats,types);
+                            for(const g of x.groups){if(!groups.has(g))groups.set(g,[]);groups.get(g).push({name,m,x});}
+                        }catch(e){failures.push(name+': '+e.message);}
+                        done++;progress.textContent=`Resolved ${done-failures.length} / ${names.length} · ${failures.length} unavailable · ${done} attempted`;
+                    }
+                };
+                progress.textContent='Resolving moves (cached first; up to three concurrent requests)…';
+                await Promise.all([worker(),worker(),worker()]);
+                output.append(note((cancelled?'Stopped. ':'')+'Main: '+(selected||'Unresolved')+' · Passive: '+(abilityOptions(fixed).join(' / ')||'None listed')+'. Categories overlap; base-stat comparison is a heuristic, not a moveset recommendation.'));
+                for(const [g,entries] of [...groups].sort(([a],[b])=>a.localeCompare(b))){
+                    const section=make('details');section.append(make('summary',g+' · '+entries.length));
+                    for(const {name,m,x} of entries.sort((a,b)=>a.name.localeCompare(b.name))){
+                        const row=button(name,()=>openMoveByName(name,back),'mv-row mv-move');
+                        section.append(row,note([m.type,m.category,x.bonuses.length&&x.multiplier!==null?'Rule 6 ×'+x.multiplier.toFixed(2):'',...x.rows.map(r=>r.name+': '+r.effect),...x.notes,...x.unknown.map(n=>'Unresolved ability: '+n)].filter(Boolean).join(' · ')));
+                    }
+                    output.append(section);
+                }
+                if(failures.length){const section=make('details');section.append(make('summary','Unavailable moves · '+failures.length));for(const f of failures)section.append(note(f));output.append(section);}
+            }catch(e){output.append(note(e.message));}finally{all.disabled=false;stop.disabled=true;select.disabled=false;}
+        },'mv-action');
+        bulk.append(make('h3','Complete movepool analysis · Preview'),note('Analyzes unique source-listed moves, including utility. Uncached moves require PokéAPI; incomplete results are reported.'),all,stop,progress,output);panel.append(bulk);
+
         return panel;
     }
     function learnsetRows(host, rows, back) {
@@ -759,7 +801,7 @@ function show(tab = 'alola', term = '', filter = 'search') {
         else {
             panel.append(note((entry.inherited ? 'Pre-Mega reference. ' : '') + 'Approved source-listed moves only; acquisition and inherited permissions may require further audit.'));
             learnsetRows(panel, entry.rows, back);
-            panel.append(synergyPanel(entry.rows, r.main, r.passive, null, back));
+            panel.append(synergyPanel(entry.rows, r.main, r.passive, null, back, r.stats, r.types));
             if (entry.proposed.length) panel.append(note('Proposed egg / inherited moves (not confirmed): ' + entry.proposed.join(', ')));
             panel.append(note(entry.restrictions), note('Redux V1.5 source UID ' + entry.sourceUid));
         }
@@ -778,7 +820,7 @@ function show(tab = 'alola', term = '', filter = 'search') {
                 if (!data.moves.length) panel.append(note('No exact USUM learnset available.'));
                 learnsetRows(panel, data.moves, back);
                 const p=resolved(r);
-                panel.append(synergyPanel(data.moves, [...p.main,p.hidden].filter(Boolean), r.passives, r.byMain, back));
+                panel.append(synergyPanel(data.moves, [...p.main,p.hidden].filter(Boolean), r.passives, r.byMain, back, p.stats, p.types));
             } catch(e) { panel.append(note(e.message)); b.disabled = false; }
         }, 'mv-action');
         panel.append(b);

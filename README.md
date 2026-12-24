@@ -1,4 +1,4 @@
-# Mega-Verse Engine 0.8.5 — Pokémon-specific synergy preview
+# Mega-Verse Engine 0.8.6 — Complete movepool analysis preview
 
 Adds registry-backed ball/bomb, wind, powder, dance, recoil/crash, healing, low-power, priority, reflection and contact interaction previews. Sheer Force uses only explicit approved move rulings for now; canonical secondary-effect extraction is pending. No registry changes. Battle Armor and historical validation remain pending. Interactions are advisory, not battle execution. Replace all extension files and restart.
 
@@ -68,3 +68,7 @@ Fixed the campaign profile return callback scope so the USUM baseline learnset l
 - Displays matching attacker/either interactions and selected conditional effects; independent supported damage bonuses add under Rule 6.
 - No battle simulation, defender selection, automatic context injection, or new balance decisions. Canonical acquisition is reference-only; Redux inherited permissions remain subject to audit. Special non-Redux forms without audited learnsets remain unsupported.
 - Move details may require PokéAPI; registry imports remain necessary. Interaction coverage and historical move metadata are incomplete. Conditional bonuses, conversion and critical hits are not included in the numeric preview.
+
+## 0.8.6 — Complete movepool analysis
+
+Bulk evaluation of unique source-listed moves, with overlapping ability, stat, utility and native STAB groups. Base offensive stats differing by at least 20% are labeled stronger/weaker; this is a heuristic, not a viability ranking. Special damage mechanics are flagged for review. Cached data is preferred; three concurrent lookups, stop control, and explicit unavailable-move reporting are provided. Existing source restrictions and conditional resolver limitations remain. No balance changes. Live SillyTavern validation pending.
