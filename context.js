@@ -1,4 +1,4 @@
-import { clean, resolved, resolveAbility, mergeMoves, moveLine } from './dex.js';
+import { clean, resolved, resolveAbility, mergeMoves, moveLine, moveInteractions } from './dex.js';
 
 export const slot = 'mve_ubsufm_reference';
 const tokens = (s) => (s ? Math.ceil(new TextEncoder().encode(s).length / 4) : 0);
@@ -235,7 +235,8 @@ export function build(pack, chat, prefs, maxContext = 0, abilityReg = null, move
         for (const m of mergeMoves(moveReg, cachedMoves).values()) {
             if (result.moves.length >= 4) break;
             if (!words.includes(' ' + clean(m.name) + ' ')) continue;
-            const line = 'Move · ' + moveLine(m);
+            const relevant = moveInteractions(m, abilityReg).filter(r => result.abilities.includes(r.name) && r.name !== 'Battle Armor');
+            const line = 'Move · ' + moveLine(m) + (relevant.length ? ' · Potential interactions: ' + relevant.map(r => r.name + ' (' + r.role + '): ' + r.effect).join('; ') + '. Rule 6: independent offensive bonuses add once.' : '');
             if (line.length > 900 || /[<>{}|\x00-\x1f]/.test(line)) continue;
             const proposal = (result.text || header) + '\n' + line;
             const size = tokens(proposal);

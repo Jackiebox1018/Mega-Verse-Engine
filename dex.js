@@ -1,3 +1,4 @@
+import { classificationRows } from './classification.js';
 // Files contain data only. No user query or imported text is ever interpolated into a URL.
 export const clean = (s) =>
     String(s ?? '')
@@ -10,9 +11,10 @@ export const clean = (s) =>
         .trim();
 export const title = (s) =>
     s
+        .replace(/--(physical|special)$/, ' ($1)')
         .split('-')
-        .map((w) => w[0]?.toUpperCase() + w.slice(1))
-        .join(' ');
+        .map((w) => w ? w[0].toUpperCase() + w.slice(1) : '')
+        .join(' ').replace(/\((physical|special)\)/g, (_, c) => '(' + c[0].toUpperCase() + c.slice(1) + ')');
 export const stats = ['hp', 'attack', 'defense', 'special-attack', 'special-defense', 'speed'];
 export const statNames = ['HP', 'Atk', 'Def', 'SpA', 'SpD', 'Spe'];
 const regional = { alola: 'alolan', galar: 'galarian', hisui: 'hisuian', paldea: 'paldean' };
@@ -689,13 +691,75 @@ export function validateMoves(data) {
     };
 }
 
+// Modern source metadata only; never overwrite historical move stats or effects.
+const classificationByName = new Map(classificationRows.map(r => [clean(r.name), r]));
+const classificationById = new Map();
+for (const r of classificationRows) if (Number.isInteger(r.id) && r.id >= 1 && r.id <= 742) {
+    if (!classificationById.has(r.id) || /\((Physical|Special)\)$/.test(r.name)) classificationById.set(r.id,r);
+}
+export const bundledMoveCatalog = [...classificationById.values()].map(r => ({id:r.id, name:r.name, slug:String(r.id), classification:'official-baseline', catalogOnly:true, tags:[]}));
+export function isZMove(m) {
+    return m?.origin === 'original_z' || (Number(m?.id) >= 622 && Number(m?.id) <= 657) ||
+        ['Sinister Arrow Raid', "Let's Snuggle Forever", 'Guardian of Alola'].some(n => clean(n) === clean(m?.name));
+}
+const signatureZ = new Set('Catastropika|Stoked Sparksurfer|Extreme Evoboost|Pulverizing Pancake|Genesis Supernova|Malicious Moonsault|Oceanic Operetta|Soul-Stealing 7-Star Strike|Clangorous Soulblaze|Splintered Stormshards|Searing Sunraze Smash|Menacing Moonraze Maelstrom|Light That Burns the Sky|Ten Million Volt Thunderbolt|10 000 000 Volt Thunderbolt|Twinkle Tackle|Never-Ending Nightmare'.split('|').map(clean));
+export function classifyMove(m) {
+    if (isZMove(m) || signatureZ.has(clean(m.name))) return {...m, tags: ['z-move'], classificationSource:'z-move-policy'};
+    const meta = classificationByName.get(clean(m.name)) || classificationById.get(Number(m.id));
+    const tags = new Set([...(meta?.tags || []), ...(m.tags || [])]);
+    const hits = meta?.properties?.multihit;
+    if (typeof hits === 'string' && /^\d+$/.test(hits)) tags.add('fixed-multihit');
+    if (tags.has('fixed-multihit')) tags.add('multihit');
+    return {...m, tags:[...tags], classificationSource:meta?.status || 'unclassified', sourceProperties:meta?.properties || {}};
+}
+export function moveInteractions(m, abilityReg = null) {
+    const tags = new Set(m.tags || []), rows = [], damaging = ['physical','special','adaptive'].includes(clean(m.category));
+    const add = (name, role, effect) => rows.push({name, role, effect, definition: resolveAbility(abilityReg,name)?.definition || null});
+    if (tags.has('z-move')) return rows;
+    if (tags.has('ohko')) { add('No Guard','Either','Normal OHKO accuracy interaction remains legal; custom classification benefits excluded.'); return rows; }
+    if (damaging && tags.has('slicing')) { add('Sharpness','Attacker','×1.5 damage'); add('Shell Armor','Defender','Consult active registry for slicing mitigation.'); add('Battle Armor','Defender','Audit notes specify slicing mitigation; installed registry differs. Review required.'); }
+    if (damaging && tags.has('horn')) add('Mighty Horn','Attacker','×1.5 damage');
+    if (damaging && tags.has('piercing')) add('Impale','Attacker','×1.3 damage');
+    if (damaging && (tags.has('piercing') || tags.has('drilling'))) add('Piercing Drill','Attacker','Full damage through protection; ignores additional protection effects.');
+    else if (damaging && tags.has('contact')) add('Piercing Drill','Attacker','25% damage through protection; additional effects retained.');
+    if (tags.has('sound')) { if (damaging) { add('Punk Rock','Attacker','×1.3 damage'); add('Punk Rock','Defender','Halves sound damage'); } add('Soundproof','Defender','Blocks sound moves from others'); add('Noise Cancel','Defender','Blocks sound moves from others'); }
+    if (damaging && tags.has('contact')) { add('Tough Claws','Attacker','×1.3 damage'); add('Fluffy','Defender','Halves contact damage; Fire modifier separate'); add('Iron Barbs','Defender','Contact retaliation'); add('Rough Skin','Defender','Contact retaliation'); }
+    if (damaging && tags.has('biting')) add('Strong Jaw','Attacker','×1.5 damage');
+    if (damaging && tags.has('punching')) add('Iron Fist','Attacker','×1.2 damage');
+    if (tags.has('pulse') && (damaging || clean(m.name)==='heal pulse')) add('Mega Launcher','Attacker',damaging?'×1.5 damage':'×1.5 recovery');
+    if (tags.has('multihit') && !tags.has('fixed-multihit') && !tags.has('party-dependent-multihit') && clean(m.name) !== 'beat up') add('Skill Link','Attacker','Maximum hits if eligible variable-hit move');
+    const name = clean(m.name), type = clean(m.type), status = clean(m.category) === 'status';
+    const available = (n, role, effect) => { if (resolveAbility(abilityReg,n)) add(n,role,effect); };
+    if (tags.has('ball-bomb')) available('Bulletproof','Defender','Immune to eligible ball and bomb moves.');
+    if (tags.has('wind')) available('Wind Rider','Defender','Immune to wind moves; raises Attack one stage when hit.');
+    if (tags.has('powder')) available('Overcoat','Defender','Blocks powder moves.');
+    if (tags.has('dance')) available('Dancer','Observer','Copies eligible dance moves used by another Pokémon.');
+    if (damaging && (tags.has('recoil') || tags.has('crash-damage'))) available('Reckless','Attacker','×1.2 damage for eligible recoil or crash moves.');
+    if (damaging && tags.has('recoil') && name !== 'struggle') available('Rock Head','Attacker','Prevents ordinary move recoil; not crash damage.');
+    if (tags.has('healing') || tags.has('draining')) available('Triage','Attacker','+3 priority if eligible healing move.');
+    if (damaging && typeof m.power === 'number' && m.power > 0 && m.power <= 60 && !['sonic boom','dragon rage','seismic toss','night shade','psywave','super fang','natures madness','endeavor','counter','mirror coat','metal burst','bide'].includes(name)) available('Technician','Attacker','×1.5 if actual per-hit base power is 60 or less before ability bonuses; variable power requires evaluation.');
+    if (status) available('Prankster','Attacker','+1 priority; opposing Dark targets are immune to eligible boosted moves.');
+    if (status && tags.has('reflectable')) available('Magic Bounce','Defender','Reflects eligible status moves.');
+    if (Number(m.priority)>0) for (const n of ['Dazzling','Queenly Majesty']) available(n,'Defender','Blocks opposing increased-priority moves targeting holder or allies.');
+    if (tags.has('contact')) {
+        available('Long Reach','Attacker','Removes contact for the holder’s moves.');
+        if (damaging) available('Poison Touch','Attacker','30% chance to poison an eligible target on contact.');
+        for (const n of ['Static','Flame Body','Poison Point','Effect Spore','Cute Charm']) available(n,'Defender','May trigger on eligible incoming contact; see ability definition.');
+    }
+    const eligible = ['blue moon','smite','floaty fall','splishy splash','buzzy buzz','sizzly slide'];
+    const excluded = ['meteor crash','royal stinger','yggdrasil force','boiling fangs','transmute','feeding frenzy','hearth bloom','pitaya lancer','toxic needles','bravado','petal slash'];
+    if (damaging && eligible.includes(name) && !excluded.includes(name)) available('Sheer Force','Attacker','×1.3 damage; removes eligible secondary effects (approved move ruling).');
+    return rows;
+}
+export function additiveOffense(bonuses) { return 1 + bonuses.reduce((sum, multiplier) => sum + multiplier - 1, 0); }
+
 export function mergeMoves(reg, cached = []) {
     const map = new Map();
     for (const m of cached) if (m?.name) map.set(clean(m.name), m);
     for (const m of reg?.moves || []) if (m?.name) {
         const key = clean(m.name), base = map.get(key) || {};
         const fields = Object.fromEntries(Object.entries(m).filter(([k,v]) => v != null && v !== 'Unresolved'));
-        map.set(key, {...base, ...fields, tags: [...new Set([...(base.tags || []), ...(m.tags || [])])]});
+        map.set(key, {...base, ...fields, catalogOnly: !m.effect && !!base.catalogOnly, tags: [...new Set([...(base.tags || []), ...(m.tags || [])])]});
     }
     for (const [rule, tag] of [['horn','horn'],['piercing','piercing'],['drilling','drilling'],['slicingAdditions','slicing']]) {
         for (const name of reg?.rules?.[rule] || []) {
@@ -703,6 +767,7 @@ export function mergeMoves(reg, cached = []) {
             if (m) map.set(key, {...m, tags: [...new Set([...(m.tags || []), tag])]});
         }
     }
+    for (const [key, m] of map) map.set(key, classifyMove(m));
     return map;
 }
 

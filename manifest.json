@@ -1,6 +1,6 @@
 {
     "display_name": "Mega-Verse Engine",
-    "version": "0.7.6.1",
+    "version": "0.8.3",
     "author": "Mega-Verse Project",
     "loading_order": 60,
     "js": "index.js",

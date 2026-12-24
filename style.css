@@ -748,3 +748,12 @@ dialog.mve02 [hidden] {
         font-size: 1rem;
     }
 }
+
+.mve02 .mv-move-stats {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0;}
+.mve02 .mv-move-stats > div {display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px;padding:9px 4px;background:rgba(0,0,0,.18);border-radius:9px;overflow-wrap:anywhere;}
+.mve02 .mv-move-chips {display:flex;flex-wrap:wrap;gap:6px;}
+.mve02 .mv-move-chips span {padding:4px 9px;border-radius:7px;background:#204252;color:#a3e5eb;font-size:.85em;}
+.mve02 .mv-move-interaction {padding:8px 0;border-bottom:1px solid rgba(150,190,210,.15);}
+.mve02 .mv-move-interaction p {margin:4px 0;}
+.mve02 .mv-move-advanced {padding:12px;border:1px solid #294657;border-radius:10px;overflow-wrap:anywhere;}
+.mve02 details summary {cursor:pointer;color:#a3c8df;padding:5px 0;}
