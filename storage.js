@@ -1,4 +1,4 @@
-import { compact, compactMove, clean } from './dex.js';
+import { compact, compactMove, clean, title } from './dex.js';
 
 const ram = new Map(),
     pending = new Map(),
@@ -117,7 +117,7 @@ async function fetchMove(slug, force) {
         });
         if (!res.ok) throw Error('Pok\u00e9API returned HTTP ' + res.status);
         const data = compactMove(await res.json());
-        if (data.id > 742) throw Error(data.name + ' (#' + data.id + ') is outside the USUM 1\u2013742 move cap.');
+        if (data.id > 742) throw Error(data.name + ' (#' + data.id + ') is outside the Gen VII 1\u2013742 ID range.');
         try {
             await run('moves', 'put', data);
         } catch {
@@ -145,4 +145,24 @@ export function loadMove(nameOrSlug, force = false) {
             fetchMove(slug, force).finally(() => movePending.delete(slug)),
         );
     return movePending.get(slug);
+}
+
+// Name index only; never inject incomplete catalog rows into battle context.
+let catalogRows = [], catalogRequest;
+export function getMoveCatalog() { return catalogRows; }
+export function loadMoveCatalog() {
+    if (catalogRows.length) return Promise.resolve(catalogRows);
+    if (!catalogRequest) catalogRequest = (async () => {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 16000);
+        try {
+        const res = await fetch('https://pokeapi.co/api/v2/move/?limit=742', {credentials:'omit', referrerPolicy:'no-referrer', signal:controller.signal});
+        if (!res.ok) throw Error('Move catalog HTTP ' + res.status);
+        const raw = await res.json();
+        const rows = (raw.results || []).map(r => ({id:Number(r.url.match(/\/move\/(\d+)\/?$/)?.[1]), slug:r.name, name:title(r.name), classification:'official-baseline', catalogOnly:true, tags:[]})).filter(r => Number.isInteger(r.id) && r.id >= 1 && r.id <= 742);
+        if (new Set(rows.map(r=>r.id)).size !== 742 || rows.length !== 742) throw Error('Incomplete canonical move index');
+        return catalogRows = rows;
+        } finally { clearTimeout(timer); }
+    })().finally(() => { catalogRequest = null; });
+    return catalogRequest;
 }

@@ -31,7 +31,7 @@ import {
     findMoves,
     moveLine,
 } from './dex.js';
-import { cachedIds, loadForm, loadMove, warmMoveCache, getCachedMoves, clearCache } from './storage.js';
+import { cachedIds, loadForm, loadMove, warmMoveCache, getCachedMoves, clearCache, getMoveCatalog, loadMoveCatalog } from './storage.js';
 
 const ctx = () => globalThis.SillyTavern.getContext();
 const legacyKey = 'MVE.Alola.1',
@@ -140,7 +140,7 @@ function show(tab = 'alola', term = '', filter = 'search') {
         orb = make('span', null, 'mv-orb'),
         titles = make('div');
     orb.setAttribute('aria-hidden', 'true');
-    titles.append(make('small', 'ROTOM-DEX \u00b7 MVE 0.7.6.1'), make('h2', 'Mega-Verse Dex'));
+    titles.append(make('small', 'ROTOM-DEX \u00b7 MVE 0.8.0'), make('h2', 'Mega-Verse Dex'));
     brand.append(orb, titles);
     head.append(
         brand,
@@ -252,12 +252,14 @@ function show(tab = 'alola', term = '', filter = 'search') {
         search.setAttribute('aria-label', search.placeholder);
         const q = search.value.trim();
         const cached = getCachedMoves();
-        const map = mergeMoves(reg, cached);
+        const indexed = [...getMoveCatalog(), ...cached];
+        const map = mergeMoves(reg, indexed);
         if (openExact && q && map.has(clean(q))) {
-            return moveCard(map.get(clean(q)), () => moveList(false, offset));
+            const hit = map.get(clean(q));
+            return hit.catalogOnly && !hit.effect ? openMoveByName(hit.slug, () => moveList(false, offset)) : moveCard(hit, () => moveList(false, offset));
         }
-        const found = findMoves(reg, cached, q, mvFilter);
-        start();
+        const found = findMoves(reg, indexed, q, mvFilter);
+        const catalogView = start();
         const topChips = make('div', null, 'mv-chips');
         topChips.append(
             button('\u2039 UBS/UFM Dex', () => {
@@ -278,6 +280,9 @@ function show(tab = 'alola', term = '', filter = 'search') {
             topChips.append(b);
         }
         body.append(topChips);
+        if (!getMoveCatalog().length) body.append(button("Load complete canonical name index", async () => {
+            try { await loadMoveCatalog(); if (mode === "Moves" && current(catalogView)) moveList(); } catch (e) { if (mode === "Moves" && current(catalogView)) body.append(note(e.message)); }
+        }, "mv-action"));
         body.append(
             make(
                 'small',
@@ -286,13 +291,13 @@ function show(tab = 'alola', term = '', filter = 'search') {
                     (reg ? 'Registry ' + reg.version : 'No Move Registry') +
                     ' \u00b7 ' +
                     cached.length +
-                    ' cached canon (USUM 1\u2013742)',
+                    ' cached details · ' + getMoveCatalog().length + ' indexed (Gen VII ID range 1–742)',
             ),
         );
         if (q && !map.has(clean(q))) {
             body.append(
                 button(
-                    'Look up \u201c' + q + '\u201d on Pok\u00e9API (USUM 1\u2013742)',
+                    'Look up \u201c' + q + '\u201d on Pok\u00e9API (Gen VII ID range 1\u2013742)',
                     () => openMoveByName(q, () => moveList(false, offset)),
                     'mv-action',
                 ),
@@ -303,12 +308,12 @@ function show(tab = 'alola', term = '', filter = 'search') {
         }
         const list = make('div', null, 'mv-list');
         for (const m of found) {
-            const b = button('', () => moveCard(m, () => moveList(false, body.scrollTop)), 'mv-special');
+            const b = button('', () => { const pos = body.scrollTop; const back = () => moveList(false, pos); return m.catalogOnly && !m.effect ? openMoveByName(m.slug, back) : moveCard(m, back); }, 'mv-special');
             const left = make('span', m.name);
             const bp = m.power ? m.power + ' BP' : m.category;
             const acc = m.accuracy ? m.accuracy + '%' : '\u2014';
-            left.append(make('small', m.category + ' \u00b7 ' + bp + ' \u00b7 ' + acc));
-            b.append(left, typePills([m.type]), make('span', '\u203a', 'mv-go'));
+            left.append(make('small', m.catalogOnly && !m.effect ? 'Tap to load details' : (m.category || 'Unknown') + ' · ' + (bp || '—') + ' · ' + acc));
+            b.append(left, typePills([m.type || ""]), make('span', '\u203a', 'mv-go'));
             list.append(b);
         }
         body.append(list);
@@ -354,7 +359,7 @@ function show(tab = 'alola', term = '', filter = 'search') {
                 : m.classification === 'official-modified'
                   ? 'MODIFIED'
                   : 'USUM CANON';
-        headRow.append(typePills([m.type]), make('span', badgeText, 'mv-badge ' + (m.classification || '')));
+        headRow.append(typePills([m.type || ""]), make('span', badgeText, 'mv-badge ' + (m.classification || '')));
         card.append(headRow);
         for (const [lbl, val] of [
             ['Category', m.category || '\u2014'],
