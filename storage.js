@@ -1,39 +1,65 @@
-import { compact } from './dex.js';
+import { compact, compactMove, clean } from './dex.js';
 
 const ram = new Map(),
-    pending = new Map();
+    pending = new Map(),
+    moveRam = new Map(),
+    movePending = new Map();
 let dbPromise;
+
 function open() {
     if (!dbPromise)
         dbPromise = new Promise((resolve, reject) => {
-            const req = indexedDB.open('mve-canon-02', 1);
-            req.onupgradeneeded = () => req.result.createObjectStore('forms', { keyPath: 'id' });
+            const req = indexedDB.open('mve-canon-02', 2);
+            req.onupgradeneeded = () => {
+                const db = req.result;
+                if (!db.objectStoreNames.contains('forms'))
+                    db.createObjectStore('forms', { keyPath: 'id' });
+                if (!db.objectStoreNames.contains('moves'))
+                    db.createObjectStore('moves', { keyPath: 'slug' });
+            };
             req.onsuccess = () => resolve(req.result);
             req.onerror = () => reject(req.error);
             req.onblocked = () => reject(Error('Storage in use'));
         });
     return dbPromise;
 }
-async function run(method, ...args) {
+
+async function run(store, method, ...args) {
     const db = await open();
     return new Promise((resolve, reject) => {
-        const tx = db.transaction('forms', ['get', 'getAllKeys'].includes(method) ? 'readonly' : 'readwrite');
-        const req = tx.objectStore('forms')[method](...args);
+        const ro = ['get', 'getAll', 'getAllKeys'].includes(method);
+        const tx = db.transaction(store, ro ? 'readonly' : 'readwrite');
+        const req = tx.objectStore(store)[method](...args);
         tx.oncomplete = () => resolve(req.result);
         tx.onabort = () => reject(tx.error);
     });
 }
+
 export async function cachedIds() {
-    const keys = await run('getAllKeys').catch(() => []);
+    const keys = await run('forms', 'getAllKeys').catch(() => []);
     return new Set([...keys, ...ram.keys()]);
 }
-export async function clearCache() {
-    if (pending.size) throw Error('Wait for active lookups to finish first.');
-    ram.clear();
-    await run('clear');
+
+export async function warmMoveCache() {
+    const all = await run('moves', 'getAll').catch(() => []);
+    for (const m of all) if (m?.slug) moveRam.set(m.slug, m);
+    return moveRam;
 }
+
+export function getCachedMoves() {
+    return [...moveRam.values()];
+}
+
+export async function clearCache() {
+    if (pending.size || movePending.size) throw Error('Wait for active lookups to finish first.');
+    ram.clear();
+    moveRam.clear();
+    await run('forms', 'clear');
+    await run('moves', 'clear');
+}
+
 async function fetchForm(form, force) {
-    const old = ram.get(form.id) ?? (await run('get', form.id).catch(() => null));
+    const old = ram.get(form.id) ?? (await run('forms', 'get', form.id).catch(() => null));
     const hit = old?.slug === form.slug ? old : null;
     if (hit && !force) return { data: hit, source: hit.temporary ? 'Session' : 'Cached' };
     const controller = new AbortController();
@@ -46,17 +72,17 @@ async function fetchForm(form, force) {
             signal: controller.signal,
             cache: force ? 'reload' : 'default',
         });
-        if (!res.ok) throw Error('PokéAPI returned HTTP ' + res.status);
+        if (!res.ok) throw Error('Pok\u00e9API returned HTTP ' + res.status);
         const data = compact(await res.json(), form);
         try {
-            await run('put', data);
+            await run('forms', 'put', data);
         } catch {
             data.temporary = true;
         }
         ram.set(data.id, data);
-        return { data, source: data.temporary ? 'Session only' : 'PokéAPI' };
+        return { data, source: data.temporary ? 'Session only' : 'Pok\u00e9API' };
     } catch (err) {
-        if (hit) return { data: hit, source: 'Refresh failed · saved copy' };
+        if (hit) return { data: hit, source: 'Refresh failed \u00b7 saved copy' };
         throw Error(
             'No saved record. ' +
                 (err.name === 'AbortError' ? 'The request timed out.' : err.message + '.') +
@@ -66,6 +92,7 @@ async function fetchForm(form, force) {
         clearTimeout(timeout);
     }
 }
+
 export function loadForm(form, force = false) {
     if (!pending.has(form.id))
         pending.set(
@@ -73,4 +100,49 @@ export function loadForm(form, force = false) {
             fetchForm(form, force).finally(() => pending.delete(form.id)),
         );
     return pending.get(form.id);
+}
+
+async function fetchMove(slug, force) {
+    const old = moveRam.get(slug) ?? (await run('moves', 'get', slug).catch(() => null));
+    if (old && !force) return { data: old, source: old.temporary ? 'Session' : 'Cached' };
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 16000);
+    try {
+        if (!/^[a-z0-9-]+$/.test(slug)) throw Error('Invalid move name');
+        const res = await fetch('https://pokeapi.co/api/v2/move/' + slug + '/', {
+            credentials: 'omit',
+            referrerPolicy: 'no-referrer',
+            signal: controller.signal,
+            cache: force ? 'reload' : 'default',
+        });
+        if (!res.ok) throw Error('Pok\u00e9API returned HTTP ' + res.status);
+        const data = compactMove(await res.json());
+        if (data.id > 741) throw Error(data.name + ' (#' + data.id + ') is outside the USUM 1\u2013741 move cap.');
+        try {
+            await run('moves', 'put', data);
+        } catch {
+            data.temporary = true;
+        }
+        moveRam.set(data.slug, data);
+        return { data, source: data.temporary ? 'Session only' : 'Pok\u00e9API' };
+    } catch (err) {
+        if (old) return { data: old, source: 'Refresh failed \u00b7 saved copy' };
+        throw Error(
+            'Move lookup failed. ' +
+                (err.name === 'AbortError' ? 'The request timed out.' : err.message),
+        );
+    } finally {
+        clearTimeout(timeout);
+    }
+}
+
+export function loadMove(nameOrSlug, force = false) {
+    const slug = clean(nameOrSlug).replace(/\s+/g, '-');
+    if (!slug) return Promise.reject(Error('Enter a move name.'));
+    if (!movePending.has(slug))
+        movePending.set(
+            slug,
+            fetchMove(slug, force).finally(() => movePending.delete(slug)),
+        );
+    return movePending.get(slug);
 }
