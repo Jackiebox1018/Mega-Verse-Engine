@@ -1,3 +1,7 @@
+# Mega-Verse Engine 0.8.2 — Universal classification preview
+
+Bundled offline index of IDs 1–742 and 822 classification records. Modern Showdown metadata is advisory; no modern stats/effects imported. PokéAPI details remain on demand. Existing imported registries remain authoritative for move mechanics. Historical validation, Battle Armor reconciliation, and live testing pending. No learnset changes. Replace extension files including new classification.js; restart.
+
 # Mega-Verse Engine 0.8.1 — Classification integration
 
 A SillyTavern extension for Pokémon Ultra Blazing Sun / Ultra Full Moon (UBS/UFM). The Rotom-Dex interface combines regional profiles, special forms, ability and passive definitions, reviewed moves, PokéAPI references and optional battle-context injection.

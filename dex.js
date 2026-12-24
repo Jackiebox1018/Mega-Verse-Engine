@@ -1,3 +1,4 @@
+import { classificationRows } from './classification.js';
 // Files contain data only. No user query or imported text is ever interpolated into a URL.
 export const clean = (s) =>
     String(s ?? '')
@@ -690,33 +691,26 @@ export function validateMoves(data) {
     };
 }
 
-// Curated positive classifications; absence is not proof of ineligibility.
-const canonicalTags = {
-    slicing: 'Air Cutter|Air Slash|Aerial Ace|Cut|Fury Cutter|Leaf Blade|Night Slash|Psycho Cut|Razor Leaf|Razor Shell|Sacred Sword|Secret Sword|Slash|X-Scissor|Solar Blade|Cross Poison|Shadow Claw',
-    contact: 'Tackle|Scratch|Pound|Quick Attack|Horn Attack|Horn Drill|Megahorn|Horn Leech|Smart Strike|Peck|Fury Attack|Poison Jab|Drill Peck|Drill Run|Shadow Claw|Leaf Blade|Night Slash|Slash|X-Scissor|Sacred Sword|Razor Shell|Bite|Crunch|Fire Fang|Ice Fang|Thunder Fang|Poison Fang|Hyper Fang|Jaw Lock|Fire Punch|Ice Punch|Thunder Punch|Mach Punch|Bullet Punch|Drain Punch|Power-Up Punch|Focus Punch|Double Iron Bash|Body Press|Close Combat|U-turn|Multi-Attack',
-    biting: 'Bite|Crunch|Fire Fang|Ice Fang|Thunder Fang|Poison Fang|Hyper Fang|Jaw Lock|Psychic Fangs',
-    punching: 'Fire Punch|Ice Punch|Thunder Punch|Mach Punch|Bullet Punch|Drain Punch|Power-Up Punch|Focus Punch|Dizzy Punch|Comet Punch|Dynamic Punch|Hammer Arm|Ice Hammer|Mega Punch|Meteor Mash|Shadow Punch|Sky Uppercut|Double Iron Bash',
-    sound: 'Growl|Roar|Sing|Supersonic|Screech|Snore|Uproar|Hyper Voice|Metal Sound|Grass Whistle|Bug Buzz|Chatter|Round|Echoed Voice|Relic Song|Snarl|Boomburst|Disarming Voice|Noble Roar|Parting Shot|Perish Song|Heal Bell|Confide|Sparkling Aria',
-    pulse: 'Aura Sphere|Dark Pulse|Dragon Pulse|Water Pulse|Heal Pulse|Origin Pulse',
-    multihit: 'Barrage|Bullet Seed|Comet Punch|Double Slap|Fury Attack|Fury Swipes|Icicle Spear|Pin Missile|Rock Blast|Spike Cannon|Tail Slap|Arm Thrust|Bone Rush|Water Shuriken',
-    'fixed-multihit': 'Bonemerang|Double Kick|Dual Chop|Gear Grind|Twineedle|Double Hit|Double Iron Bash|Triple Kick',
-    ohko: 'Fissure|Guillotine|Horn Drill|Sheer Cold',
-};
-const canonicalTagIndex = new Map();
-for (const [tag, names] of Object.entries(canonicalTags)) for (const name of names.split('|')) {
-    const key = clean(name); if (!canonicalTagIndex.has(key)) canonicalTagIndex.set(key, []);
-    canonicalTagIndex.get(key).push(tag);
+// Modern source metadata only; never overwrite historical move stats or effects.
+const classificationByName = new Map(classificationRows.map(r => [clean(r.name), r]));
+const classificationById = new Map();
+for (const r of classificationRows) if (Number.isInteger(r.id) && r.id >= 1 && r.id <= 742) {
+    if (!classificationById.has(r.id) || /\((Physical|Special)\)$/.test(r.name)) classificationById.set(r.id,r);
 }
+export const bundledMoveCatalog = [...classificationById.values()].map(r => ({id:r.id, name:r.name, slug:String(r.id), classification:'official-baseline', catalogOnly:true, tags:[]}));
 export function isZMove(m) {
     return m?.origin === 'original_z' || (Number(m?.id) >= 622 && Number(m?.id) <= 657) ||
         ['Sinister Arrow Raid', "Let's Snuggle Forever", 'Guardian of Alola'].some(n => clean(n) === clean(m?.name));
 }
 const signatureZ = new Set('Catastropika|Stoked Sparksurfer|Extreme Evoboost|Pulverizing Pancake|Genesis Supernova|Malicious Moonsault|Oceanic Operetta|Soul-Stealing 7-Star Strike|Clangorous Soulblaze|Splintered Stormshards|Searing Sunraze Smash|Menacing Moonraze Maelstrom|Light That Burns the Sky|Ten Million Volt Thunderbolt|10 000 000 Volt Thunderbolt|Twinkle Tackle|Never-Ending Nightmare'.split('|').map(clean));
 export function classifyMove(m) {
-    if (isZMove(m) || signatureZ.has(clean(m.name))) return {...m, tags: [...new Set([...(m.tags || []), 'z-move'])]};
-    const tags = new Set([...(m.tags || []), ...(canonicalTagIndex.get(clean(m.name)) || [])]);
+    if (isZMove(m) || signatureZ.has(clean(m.name))) return {...m, tags: ['z-move'], classificationSource:'z-move-policy'};
+    const meta = classificationByName.get(clean(m.name)) || classificationById.get(Number(m.id));
+    const tags = new Set([...(meta?.tags || []), ...(m.tags || [])]);
+    const hits = meta?.properties?.multihit;
+    if (typeof hits === 'string' && /^\d+$/.test(hits)) tags.add('fixed-multihit');
     if (tags.has('fixed-multihit')) tags.add('multihit');
-    return {...m, tags:[...tags]};
+    return {...m, tags:[...tags], classificationSource:meta?.status || 'unclassified', sourceProperties:meta?.properties || {}};
 }
 export function moveInteractions(m, abilityReg = null) {
     const tags = new Set(m.tags || []), rows = [], damaging = ['physical','special','adaptive'].includes(clean(m.category));
@@ -744,7 +738,7 @@ export function mergeMoves(reg, cached = []) {
     for (const m of reg?.moves || []) if (m?.name) {
         const key = clean(m.name), base = map.get(key) || {};
         const fields = Object.fromEntries(Object.entries(m).filter(([k,v]) => v != null && v !== 'Unresolved'));
-        map.set(key, {...base, ...fields, tags: [...new Set([...(base.tags || []), ...(m.tags || [])])]});
+        map.set(key, {...base, ...fields, catalogOnly: !m.effect && !!base.catalogOnly, tags: [...new Set([...(base.tags || []), ...(m.tags || [])])]});
     }
     for (const [rule, tag] of [['horn','horn'],['piercing','piercing'],['drilling','drilling'],['slicingAdditions','slicing']]) {
         for (const name of reg?.rules?.[rule] || []) {

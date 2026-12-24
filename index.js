@@ -31,6 +31,7 @@ import {
     findMoves,
     moveLine,
     moveInteractions,
+    bundledMoveCatalog,
 } from './dex.js';
 import { cachedIds, loadForm, loadMove, warmMoveCache, getCachedMoves, clearCache, getMoveCatalog, loadMoveCatalog } from './storage.js';
 
@@ -141,7 +142,7 @@ function show(tab = 'alola', term = '', filter = 'search') {
         orb = make('span', null, 'mv-orb'),
         titles = make('div');
     orb.setAttribute('aria-hidden', 'true');
-    titles.append(make('small', 'ROTOM-DEX \u00b7 MVE 0.8.1'), make('h2', 'Mega-Verse Dex'));
+    titles.append(make('small', 'ROTOM-DEX \u00b7 MVE 0.8.2'), make('h2', 'Mega-Verse Dex'));
     brand.append(orb, titles);
     head.append(
         brand,
@@ -253,7 +254,7 @@ function show(tab = 'alola', term = '', filter = 'search') {
         search.setAttribute('aria-label', search.placeholder);
         const q = search.value.trim();
         const cached = getCachedMoves();
-        const indexed = [...getMoveCatalog(), ...cached];
+        const indexed = [...bundledMoveCatalog, ...getMoveCatalog(), ...cached];
         const map = mergeMoves(reg, indexed);
         if (openExact && q && map.has(clean(q))) {
             const hit = map.get(clean(q));
@@ -281,7 +282,7 @@ function show(tab = 'alola', term = '', filter = 'search') {
             topChips.append(b);
         }
         body.append(topChips);
-        if (!getMoveCatalog().length) body.append(button("Load complete canonical name index", async () => {
+        if (!getMoveCatalog().length) body.append(button("Refresh names from PokéAPI", async () => {
             try { await loadMoveCatalog(); if (mode === "Moves" && current(catalogView)) moveList(); } catch (e) { if (mode === "Moves" && current(catalogView)) body.append(note(e.message)); }
         }, "mv-action"));
         body.append(
@@ -292,7 +293,7 @@ function show(tab = 'alola', term = '', filter = 'search') {
                     (reg ? 'Registry ' + reg.version : 'No Move Registry') +
                     ' \u00b7 ' +
                     cached.length +
-                    ' cached details · ' + getMoveCatalog().length + ' indexed (Gen VII ID range 1–742)',
+                    ' cached details · ' + bundledMoveCatalog.length + ' bundled IDs (1–742; not USUM-only)',
             ),
         );
         if (q && !map.has(clean(q))) {
@@ -326,7 +327,7 @@ function show(tab = 'alola', term = '', filter = 'search') {
         const reg = moveRegistry();
         const map = mergeMoves(reg, getCachedMoves());
         const hit = map.get(clean(name));
-        if (hit) return moveCard(hit, onBack);
+        if (hit && !hit.catalogOnly) return moveCard(hit, onBack);
         const id = start(
             button('\u2039 Back', onBack || (() => moveList()), 'mv-quiet'),
             note('Looking up ' + name + ' in Pok\u00e9API\u2026'),
@@ -368,7 +369,8 @@ function show(tab = 'alola', term = '', filter = 'search') {
             ['Accuracy', m.accuracy ? m.accuracy + '%' : '\u2014'],
             ['PP', m.pp ? String(m.pp) : '\u2014'],
             ['Priority', m.priority == null ? '—' : (m.priority > 0 ? '+' + m.priority : String(m.priority))],
-            ['Tags', m.tags?.length ? m.tags.join(', ') : ''],
+            ['Tags', m.tags?.length ? m.tags.join(', ') : 'None recorded'],
+            ['Classification source', m.classificationSource || 'Unclassified'],
         ]) {
             if (!val) continue;
             const pair = make('div', null, 'mv-pair');
@@ -378,6 +380,7 @@ function show(tab = 'alola', term = '', filter = 'search') {
         if (m.effect) card.append(make('p', m.effect));
         start(top, make('h2', m.name), card);
         if (m.note) body.append(note(m.note));
+        if (m.classificationSource === "modern-source-extracted") body.append(note("Classification metadata from modern Showdown; historical Gen VII differences not fully audited."));
         const interactions = moveInteractions(m, abilities());
         if (interactions.length) {
             const panel = make('article');
