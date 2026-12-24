@@ -1,4 +1,4 @@
-# Mega-Verse Engine 0.8.3.1 — Expanded interactions preview
+# Mega-Verse Engine 0.8.4 — Learnset integration preview
 
 Adds registry-backed ball/bomb, wind, powder, dance, recoil/crash, healing, low-power, priority, reflection and contact interaction previews. Sheer Force uses only explicit approved move rulings for now; canonical secondary-effect extraction is pending. No registry changes. Battle Armor and historical validation remain pending. Interactions are advisory, not battle execution. Replace all extension files and restart.
 
@@ -52,3 +52,9 @@ Move cards show potential attacker/defender ability interactions and active regi
 
 ## 0.8.3.1 — Conditional mechanics preview
 Adds a conservative manually curated Gen VII subset: 29 secondary-effect records, variable/fixed damage and weather/screen notes; No Guard and Compound Eyes previews. Does not infer secondary effects for unreviewed moves or overwrite custom overrides. Battle Armor conflict and full historical audit remain open. No battle execution. Existing registry files unchanged. Live testing pending.
+
+## 0.8.4
+- USUM baseline lookup in campaign profiles; exact form only.
+- Redux V1.5 structured source-listed level-up, TM/tutor and egg data where present; proposed eggs separated. No canonical fallback for Redux.
+- Missing source sections remain unresolved. No comprehensive campaign legality, evolution inheritance, or signature audit yet.
+- Existing registries and cache retained.
