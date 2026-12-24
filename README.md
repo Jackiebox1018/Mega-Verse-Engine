@@ -1,4 +1,4 @@
-# Mega-Verse Engine 0.8.4.1 — Learnset profile hotfix
+# Mega-Verse Engine 0.8.5 — Pokémon-specific synergy preview
 
 Adds registry-backed ball/bomb, wind, powder, dance, recoil/crash, healing, low-power, priority, reflection and contact interaction previews. Sheer Force uses only explicit approved move rulings for now; canonical secondary-effect extraction is pending. No registry changes. Battle Armor and historical validation remain pending. Interactions are advisory, not battle execution. Replace all extension files and restart.
 
@@ -62,3 +62,9 @@ Adds a conservative manually curated Gen VII subset: 29 secondary-effect records
 ## 0.8.4.1
 
 Fixed the campaign profile return callback scope so the USUM baseline learnset loader and source controls render. Redux learnsets and registries are unchanged. Live SillyTavern verification pending.
+
+## 0.8.5 — Pokémon-specific synergy preview
+- Select a main ability and a source-listed move inside the loaded campaign or Redux learnset. Fixed passive is read from the profile, including main-dependent mappings.
+- Displays matching attacker/either interactions and selected conditional effects; independent supported damage bonuses add under Rule 6.
+- No battle simulation, defender selection, automatic context injection, or new balance decisions. Canonical acquisition is reference-only; Redux inherited permissions remain subject to audit. Special non-Redux forms without audited learnsets remain unsupported.
+- Move details may require PokéAPI; registry imports remain necessary. Interaction coverage and historical move metadata are incomplete. Conditional bonuses, conversion and critical hits are not included in the numeric preview.

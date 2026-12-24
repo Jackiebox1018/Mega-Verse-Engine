@@ -1,3 +1,4 @@
+import { abilityOptions, synergy } from './synergy.js';
 import { resolveRedux, groupLearnset } from './learnsets.js';
 import { build, clear, settings, scope, registry, install, maxTokens } from './context.js';
 import {
@@ -144,7 +145,7 @@ function show(tab = 'alola', term = '', filter = 'search') {
         orb = make('span', null, 'mv-orb'),
         titles = make('div');
     orb.setAttribute('aria-hidden', 'true');
-    titles.append(make('small', 'ROTOM-DEX \u00b7 MVE 0.8.4.1'), make('h2', 'Mega-Verse Dex'));
+    titles.append(make('small', 'ROTOM-DEX \u00b7 MVE 0.8.5'), make('h2', 'Mega-Verse Dex'));
     brand.append(orb, titles);
     head.append(
         brand,
@@ -706,6 +707,36 @@ function show(tab = 'alola', term = '', filter = 'search') {
         body.scrollTop = offset;
         return q ? summary(found.filter((r) => r.passives.length)) : '';
     }
+    function synergyPanel(rows, main, passive, byMain, back) {
+        const panel = make('article');
+        panel.append(make('h3', 'Pokémon-specific synergy · Preview'), note('Select an ability and a source-listed move. Conditional effects are not assumed active; unsupported interactions are not ruled out.'));
+        const choices = abilityOptions(main), select = make('select'), move = make('select'), result = make('div');
+        select.setAttribute('aria-label','Active main ability'); move.setAttribute('aria-label','Move');
+        for (const n of choices.length ? choices : ['']) { const o=make('option',n||'Unresolved');o.value=n;select.append(o); }
+        const names=[...new Set(rows.map(r=>r.name))].sort((a,b)=>a.localeCompare(b));
+        for(const n of names){const o=make('option',n);o.value=n;move.append(o);}
+        const run=button('Evaluate selected move',async()=>{
+            run.disabled=true; result.replaceChildren(note('Resolving move data…'));
+            const selected=select.value, name=move.value, fixed=byMain?byMain[selected]:passive;
+            try {
+                const reg=moveRegistry(), ar=abilities();
+                if(!ar||!reg) throw Error('Import the current ability and move registries first.');
+                let m=mergeMoves(reg,getCachedMoves()).get(clean(name));
+                if(!m||m.catalogOnly||!m.category||m.category==='Unresolved') {const {data}=await loadMove(name);m=mergeMoves(reg,[data]).get(clean(data.name))||data;}
+                const x=synergy(m,selected,fixed,ar);
+                result.replaceChildren(make('h3',m.name),note('Active main: '+(selected||'Unresolved')+' · Passive: '+(abilityOptions(fixed).join(' / ')||'None listed')));
+                for(const r of x.rows)result.append(make('b',r.name),note(r.effect));
+                for(const n of x.notes)result.append(note(n));
+                if(x.bonuses.length&&x.multiplier!==null)result.append(make('b','Rule 6 eligible bonus preview: ×'+x.multiplier.toFixed(2)),note(x.bonuses.map(b=>b.name+' ×'+b.value).join(' + ')+'; excludes STAB, target, critical hits and other conditions.'));
+                if(x.unknown.length)result.append(note('Unresolved ability definitions: '+x.unknown.join(', ')));
+                if(!x.rows.length&&!x.notes.length)result.append(note('No supported interaction detected; not proof of no synergy.'));
+                result.append(button('Open move details',()=>openMoveByName(name,back),'mv-quiet'));
+            }catch(e){result.replaceChildren(note(e.message));}finally{run.disabled=false;}
+        },'mv-action');
+        if(!names.length){panel.append(note('No source-listed moves available.'));return panel;}
+        panel.append(make('small','Active main ability'),select,make('small','Source-listed move'),move,run,result);
+        return panel;
+    }
     function learnsetRows(host, rows, back) {
         for (const [method, entries] of groupLearnset(rows)) {
             const wrap = make('details');
@@ -728,6 +759,7 @@ function show(tab = 'alola', term = '', filter = 'search') {
         else {
             panel.append(note((entry.inherited ? 'Pre-Mega reference. ' : '') + 'Approved source-listed moves only; acquisition and inherited permissions may require further audit.'));
             learnsetRows(panel, entry.rows, back);
+            panel.append(synergyPanel(entry.rows, r.main, r.passive, null, back));
             if (entry.proposed.length) panel.append(note('Proposed egg / inherited moves (not confirmed): ' + entry.proposed.join(', ')));
             panel.append(note(entry.restrictions), note('Redux V1.5 source UID ' + entry.sourceUid));
         }
@@ -745,6 +777,8 @@ function show(tab = 'alola', term = '', filter = 'search') {
                 panel.replaceChildren(make('h3', 'USUM baseline · ' + source), note('Canonical acquisition only. Campaign additions, removals and signature permissions are not fully audited.'));
                 if (!data.moves.length) panel.append(note('No exact USUM learnset available.'));
                 learnsetRows(panel, data.moves, back);
+                const p=resolved(r);
+                panel.append(synergyPanel(data.moves, [...p.main,p.hidden].filter(Boolean), r.passives, r.byMain, back));
             } catch(e) { panel.append(note(e.message)); b.disabled = false; }
         }, 'mv-action');
         panel.append(b);
