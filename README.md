@@ -1,3 +1,7 @@
+# Mega-Verse Engine 0.8.3 — Expanded interactions preview
+
+Adds registry-backed ball/bomb, wind, powder, dance, recoil/crash, healing, low-power, priority, reflection and contact interaction previews. Sheer Force uses only explicit approved move rulings for now; canonical secondary-effect extraction is pending. No registry changes. Battle Armor and historical validation remain pending. Interactions are advisory, not battle execution. Replace all extension files and restart.
+
 # Mega-Verse Engine 0.8.2.1 — Move Dex UI refinement
 
 Compact stats, move family chips, grouped interactions and expandable raw metadata. No registry or interaction rule changes. Historical review and Battle Armor reconciliation remain pending.

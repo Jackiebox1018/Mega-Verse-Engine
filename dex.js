@@ -727,7 +727,28 @@ export function moveInteractions(m, abilityReg = null) {
     if (damaging && tags.has('biting')) add('Strong Jaw','Attacker','×1.5 damage');
     if (damaging && tags.has('punching')) add('Iron Fist','Attacker','×1.2 damage');
     if (tags.has('pulse') && (damaging || clean(m.name)==='heal pulse')) add('Mega Launcher','Attacker',damaging?'×1.5 damage':'×1.5 recovery');
-    if (tags.has('multihit') && !tags.has('fixed-multihit')) add('Skill Link','Attacker','Maximum hits if eligible variable-hit move');
+    if (tags.has('multihit') && !tags.has('fixed-multihit') && !tags.has('party-dependent-multihit') && clean(m.name) !== 'beat up') add('Skill Link','Attacker','Maximum hits if eligible variable-hit move');
+    const name = clean(m.name), type = clean(m.type), status = clean(m.category) === 'status';
+    const available = (n, role, effect) => { if (resolveAbility(abilityReg,n)) add(n,role,effect); };
+    if (tags.has('ball-bomb')) available('Bulletproof','Defender','Immune to eligible ball and bomb moves.');
+    if (tags.has('wind')) available('Wind Rider','Defender','Immune to wind moves; raises Attack one stage when hit.');
+    if (tags.has('powder')) available('Overcoat','Defender','Blocks powder moves.');
+    if (tags.has('dance')) available('Dancer','Observer','Copies eligible dance moves used by another Pokémon.');
+    if (damaging && (tags.has('recoil') || tags.has('crash-damage'))) available('Reckless','Attacker','×1.2 damage for eligible recoil or crash moves.');
+    if (damaging && tags.has('recoil') && name !== 'struggle') available('Rock Head','Attacker','Prevents ordinary move recoil; not crash damage.');
+    if (tags.has('healing') || tags.has('draining')) available('Triage','Attacker','+3 priority if eligible healing move.');
+    if (damaging && typeof m.power === 'number' && m.power > 0 && m.power <= 60 && !['sonic boom','dragon rage','seismic toss','night shade','psywave','super fang','natures madness','endeavor','counter','mirror coat','metal burst','bide'].includes(name)) available('Technician','Attacker','×1.5 if actual per-hit base power is 60 or less before ability bonuses; variable power requires evaluation.');
+    if (status) available('Prankster','Attacker','+1 priority; opposing Dark targets are immune to eligible boosted moves.');
+    if (status && tags.has('reflectable')) available('Magic Bounce','Defender','Reflects eligible status moves.');
+    if (Number(m.priority)>0) for (const n of ['Dazzling','Queenly Majesty']) available(n,'Defender','Blocks opposing increased-priority moves targeting holder or allies.');
+    if (tags.has('contact')) {
+        available('Long Reach','Attacker','Removes contact for the holder’s moves.');
+        if (damaging) available('Poison Touch','Attacker','30% chance to poison an eligible target on contact.');
+        for (const n of ['Static','Flame Body','Poison Point','Effect Spore','Cute Charm']) available(n,'Defender','May trigger on eligible incoming contact; see ability definition.');
+    }
+    const eligible = ['blue moon','smite','floaty fall','splishy splash','buzzy buzz','sizzly slide'];
+    const excluded = ['meteor crash','royal stinger','yggdrasil force','boiling fangs','transmute','feeding frenzy','hearth bloom','pitaya lancer','toxic needles','bravado','petal slash'];
+    if (damaging && eligible.includes(name) && !excluded.includes(name)) available('Sheer Force','Attacker','×1.3 damage; removes eligible secondary effects (approved move ruling).');
     return rows;
 }
 export function additiveOffense(bonuses) { return 1 + bonuses.reduce((sum, multiplier) => sum + multiplier - 1, 0); }
