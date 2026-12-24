@@ -1,80 +1,51 @@
-# Mega-Verse Engine 0.5 · Alola
+# Mega-Verse Engine 0.8.3 — Expanded interactions preview
 
-A mobile Pokédex for SillyTavern. The UBS/UFM tab reads a separate Alola database. The PokéAPI tab still searches the original canon index. Lookups do not need an AI provider and never send a message to your chat.
+Adds registry-backed ball/bomb, wind, powder, dance, recoil/crash, healing, low-power, priority, reflection and contact interaction previews. Sheer Force uses only explicit approved move rulings for now; canonical secondary-effect extraction is pending. No registry changes. Battle Armor and historical validation remain pending. Interactions are advisory, not battle execution. Replace all extension files and restart.
 
-## Upgrade from 0.2 through 0.4.1
+# Mega-Verse Engine 0.8.2.1 — Move Dex UI refinement
 
-1. If you maintain the GitHub repository, extract the release ZIP in Files. Upload all eight files to the root of the existing repository in one commit. Keep the Alola JSON separate. The repository front page should show manifest.json.
-2. In SillyTavern, update Mega-Verse Engine under Manage Extensions, then reload the page. Check for **MVE / 0.5**. If the old title persists, close the tab and open ST again.
-3. Open the wand menu → **Mega-Verse Dex** → **Storage**. Choose **Upgrade to 0.5** or **Import Alola pack** and select UBS_UFM_Alola_0.5.json from Files. Allow ST to save the account settings before closing.
-4. Try `/mve 036`. Vikavolt should have 600 BST and Stalwart. Tap **Compare USUM** to see the original 500 BST. Scroll to the evolution links and open Charjabug to see the Lv. 45 requirement.
+Compact stats, move family chips, grouped interactions and expandable raw metadata. No registry or interaction rule changes. Historical review and Battle Armor reconciliation remain pending.
 
-Earlier packs stay in separate account slots. Removing 0.5 restores the latest previous pack if present. The PokéAPI cache also carries over. No 0.2 install is required for a new user.
 
-For a new install, use **Extensions → Install extension** in SillyTavern. Paste this repository’s root HTTPS URL, confirm, reload, and follow step 3. Your ST host must support downloadable extensions. Disable any separate 0.1 pilot to avoid duplicate commands.
+Bundled offline index of IDs 1–742 and 822 classification records. Modern Showdown metadata is advisory; no modern stats/effects imported. PokéAPI details remain on demand. Existing imported registries remain authoritative for move mechanics. Historical validation, Battle Armor reconciliation, and live testing pending. No learnset changes. Replace extension files including new classification.js; restart.
 
-## Context injection in 0.5
+# Mega-Verse Engine 0.8.1 — Classification integration
 
-1. Open the intended character or group chat. Select **Context** or enter `/mvcontext`. Opening the panel does not enable injection. Enter a sample like “Mega Zeraora” to see the reference data. Samples stay in the panel.
-2. Select **Enable here**. The setting belongs to the current chat and character or group in this account. **On · Disable** turns it off. If a renamed chat has a new identifier, enable it there separately.
-3. The default includes the two most recent non-system messages, newest first. Match full names including form qualifiers. Pins take priority and stay until cleared. Use “+” to pin, “×” to remove. Up to three pins and four references total. Choose **Pins only** for manual control.
-4. A single system prompt at chat depth one is rebuilt during a supported generation and cleared on generation end, stop or chat change. The extension never adds an RP message. Quiet, impersonation and dry runs are excluded. Look in the generated reply’s prompt inspector to verify delivery. Presets, other extensions or the backend may still truncate or filter prompts.
+A SillyTavern extension for Pokémon Ultra Blazing Sun / Ultra Full Moon (UBS/UFM). The Rotom-Dex interface combines regional profiles, special forms, ability and passive definitions, reviewed moves, PokéAPI references and optional battle-context injection.
 
-The preview shows the current window, or a hypothetical sample in its place. The upcoming message, swipe, chat macros and preprocessing can change the actual matches. The cap is measured in UTF-8 bytes, not billed tokens. Default 1,100 bytes, adjustable to 600 or 1,800. Small contexts can lower it further. Under pressure the extension first drops optional detail, then omits whole profiles. No match means zero prompt text.
+## Install or upgrade
 
-Only the 0.5 pack can inject. It provides mechanical facts, not locations, acquisition notes or proposed passive names. The current World Info still governs story, access, battle state and exact interactions. Existing World Info matches may overlap. Injection does not scan or rewrite other active lorebooks. There is no automatic tracking of forms, nicknames, HP or transformations. Use specific names such as “Venerated Tapu Bulu” or “Mega Garchomp Z”. Unqualified ambiguous names can be skipped. Alolan Elgyem and Alolan Beheeyem have supplemental Context entries. Ordinary Beheeyem needs “ordinary Beheeyem” or a pin.
+1. Back up the active extension folder and exported databases.
+2. Replace the seven extension files (index.js, dex.js, storage.js, context.js, style.css, catalog.json, manifest.json) in the existing extension folder. Do not create a second active copy.
+3. Restart SillyTavern and reload the browser. Verify the header reads MVE 0.8.1.
+4. Existing working imports may be retained. For a fresh installation, import the three included JSON packs through Storage: Alola RC1, Ability Registry 0.6.1 and Move Registry 0.7.6. Do not import the Redux prose lorebook as a database.
+5. Open UBS/UFM → Moves → Load complete canonical name index. Internet access to PokéAPI is required. The name index is session-only; individual details use the existing IndexedDB cache.
 
-## Alola data
+## Features and authority
 
-- Import UBS_UFM_Base_2_2_MVE_050.json separately in World Info. Use it in place of the prior Base 2.2 book. Keep your prior copy for rollback. Never activate both. Check any character or chat links pointing to the old book.
-- **Habitats** lists all 28 ordinary replacements in USUM locations. Try Route 3 or Grovyle. The project uses its own stages and local levels. The five eligible sites follow the Flying Trial split. No QR, weekday or forced encounter. The check verifies the habitat index and the presence of a marked location record, without parsing odds from prose.
-- **Review** includes suggested passives. No suggestion counts as active or is exported by commands. The extra profiles use EX, including related evolution stages even when only the evolved Pokémon has a wild slot.
-- **Forms → Mega** counts named transformations separately from builds. Player includes trades and test profiles. Full index also exposes archived references. Shared stones use the exact Redux holder and never stack.
-- The Alola pack and World Info are private companion files. The merged book is based on Main 2.2.41 and the 0.4.1 distribution changes. Save any edits you made locally before switching. Upload only the eight extension files to the GitHub repository.
+- UBS/UFM: regional Pokémon, habitats, approved patches and passives.
+- Forms: Redux, Mega, Totem, Partner and other special profiles. The supplied Alola pack preserves the approved Gallade redistribution.
+- Moves: All, Original, Modified, Tagged and Canon filters. The reviewed registry takes precedence over canonical details; pending/deferred mechanics are excluded. Original includes cross-campaign reference entries, not automatic learnset permissions. Modified includes approved official backports/adaptations.
+- Canonical name index: IDs 1–742, a Generation VII candidate range, not a verified USUM availability list. Tap an indexed move to retrieve its details. Type/effect searches require detailed records. Canon lists baseline entries, not overridden ones.
+- Ability registry: definitions for main abilities and fixed passives. Rule 6 adds eligible independent offensive bonuses once (1.5× and 1.3× become 1.8×).
+- Context: optional budgeted injection of recognized profiles, abilities and moves. Name-only catalog rows are not injected. Review the preview before relying on it in play.
+- Storage: imported datasets and cached references are separate. Clearing the cache is not an upgrade requirement.
 
-## Browse the Alola pack
+## Known limitations
 
-- **All** covers 403 USUM Alola Dex numbers. Three Lycanroc forms, four Oricorio styles and two Wishiwashi states have distinct rows. Six Rotom forms have an EX label. The 530 profiles are a reference and do not determine encounter availability.
-- **Changes** shows differences in stats, typing, main or hidden abilities, growth or outgoing evolutions. A passive alone does not add a row to this filter. **Passives** limits the list to assigned forms. **Review** surfaces specific overlaps or interpretation questions.
-- Search names, an Alola number, types, abilities or passives. Use **Sort A–Z** to change the order. Tap a result for stats, the passive effect and linked evolutions. On Toxapex, change the main ability to see which passive applies.
-- **Compare USUM** uses a bundled Gen VII reference snapshot. Green marks differences. **Open PokéAPI learnset** opens a separate canon record. The live tab and the project snapshot can differ when upstream data changes.
-- **Storage → Check lorebook** optionally compares the imported full pack with the matching UBS/UFM Base 2.2 MVE 041 World Info JSON. It checks ordinary passive header assignments and the shared Lycanroc rule. It reports missing and conflicting records without changing them. It does not check effect wording or apply arbitrary edits from lorebook prose.
+PokéAPI details are not yet comprehensively reconstructed to historical USUM mechanics. The index is fetched online and does not provide full offline move details. Full classification coverage, approved Redux learnset integration and live context validation remain future milestones. This is a reference/context extension, not a battle simulator. No new balance decisions are introduced in this preview.
 
-## Special forms
+## Troubleshooting
 
-Open **Forms** to see the Alola shortlist. The Mega filter counts unique transformation names in 0.5. Other buttons count profiles after search. **Full index** includes wider references in the same project book. Search a species, form, type, ability, stone or source UID. Tap a profile to see its spread and source. **Browse related forms** on an ordinary record searches the full index. This is an OOC tool and includes trial spoilers.
+If the header still reads 0.6 or 0.7.6.1, verify the active extension folder and restart before reimporting. If the canonical index fails, check access to pokeapi.co and retry. Preserve working Pokémon and ability imports. If a move is missing, check the selected filter and registry version.
 
-Alola includes ordinary regional matches for Redux and Mega, selected locally documented Mega cases, the trial bosses, specific Partner records and four guardians. A listing does not grant in-game access. A conditional profile may still require an approved encounter, stone mapping or story milestone. Pending and review fields need a ruling. Redux Megas count under Mega and bonded Redux forms under Partner.
+## Roadmap
 
-## Commands
+0.8.0: canonical name discovery (preview). 0.8.1: classification integration. 0.8.2: approved learnsets. 0.8.3: context injection improvements and live validation.
 
-| Example | Result |
-| --- | --- |
-| `/mvcontext` | Open chat-specific controls and preview. |
-| `/mvhabitat Route 3 \| /echo` | Return an encounter by name, original target, island or area. |
-| `/mvforms` | Browse the default Alola special profiles. Add a search term to search the full index. |
-| `/mvform Venerated Tapu Koko \| /echo` | Read a single special profile into STscript. Use the displayed name for variants. Missing and ambiguous requests return empty text. |
-| `/mve Vikavolt` | Open a project profile when an Alola pack is loaded. Without a pack, open PokéAPI. |
-| `/mvdex` | Browse Alola. |
-| `/mvalola 036 \| /echo` | Return a concise UBS/UFM profile through STscript. Requires the full pack and one exact match. |
-| `/mvpassive Toxapex` | Inspect the conditional passive. |
-| `/mvholders Soundproof` | Find exact passive holders, excluding regular and hidden abilities. |
-| `/mvget Glaceon \| /echo` | Return a short passive assignment. |
-| `/mvcanon Alolan Raichu` | Look up a canon form and available USUM moves. |
-| `/mvdata 738 \| /echo` | Return the separate PokéAPI record using its resource ID. |
+## 0.8.0.1 hotfix
+Preserves exact PokéAPI slugs, including double hyphens in generic Z-Move variants. Physical and special variants remain separate. Existing databases are unchanged.
 
-Numbers on the Alola tab are regional. Numbers on the PokéAPI tab are API resource IDs. Ambiguous family names open a choice of forms. Use an exact form for a single STscript profile.
+## 0.8.1 classification integration
 
-## Scope and sources
-
-Project pack 0.5 uses the UBS/UFM Base 2.2 revision 41 ordinary passive records and selected approved rebalance entries. Each override links to source entries under **Sources**. Unchanged fields inherit the bundled Gen VII reference. The snapshot uses [PokéAPI public tables](https://github.com/PokeAPI/pokeapi/tree/master/data/v2/csv), including the updated Alola numbering, historic stats, typing and ability slots. Some species with many forms use a single representative form. This is an estimate of USUM mechanics. A slot without a passive assignment gets no invented passive.
-
-Comfey’s inherited hidden ability duplicates its fixed passive. The pack flags both and does not grant a second effect. Lapras uses hidden Soundproof and passive Drizzle.
-
-The special profiles are a reference. The extension does not enforce battle rules, resolve campaign access, track story progress or supply complete custom learnsets. Keep only the matching Base book active. Automatic prompt insertion defaults to off.
-
-## Data handling
-
-The project JSON saves to your account settings on your ST host. The optional lorebook check reads a file locally. The Context preview and enabled injector read the selected message window locally. Settings and pinned Dex names are saved in ST account storage. Only the generated reference block is added to the normal request to your configured model. Use trusted packs. No chat, sample or query is sent to PokéAPI by the injector. The canon index contains 1,351 names and IDs. Only explicit live canon lookups send a selected form slug to [PokéAPI](https://pokeapi.co/v2/), without credentials or a referrer. A cache hit can avoid the network request. **Refresh** requests updated data. IndexedDB cache records are shared by the browser at your ST address. Clearing site data can remove them. Project profiles remain usable without PokéAPI as long as ST is available.
-
-Independent fan project. No affiliation with PokéAPI, SillyTavern, Nintendo, Game Freak or The Pokémon Company.
+Move cards show potential attacker/defender ability interactions and active registry definitions. Approved registry tags and horn/piercing/drilling/slicing rules are combined with a curated positive canonical tag list; it is not exhaustive. Missing tags do not establish ineligibility. Generic Z-Moves and known signature Z-Moves do not inherit ordinary classification benefits. OHKO moves retain tags but only the normal No Guard interaction is suggested. Fixed multihit moves do not receive Skill Link suggestions. Context adds conditional hints only for abilities already injected, within the existing budget. This is reference guidance, not a battle simulator. Rule 6 adds independent eligible offensive bonuses once. Battle Armor has a discrepancy between audit notes and the bundled registry; no mechanical change is applied. Historical metadata and full learnsets remain pending.
