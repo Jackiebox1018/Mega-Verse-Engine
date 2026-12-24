@@ -137,7 +137,8 @@ async function fetchMove(slug, force) {
 }
 
 export function loadMove(nameOrSlug, force = false) {
-    const slug = clean(nameOrSlug).replace(/\s+/g, '-');
+    const raw = String(nameOrSlug ?? '').trim().toLowerCase();
+    const slug = /^[a-z0-9-]+$/.test(raw) ? raw : clean(raw).replace(/\s+/g, '-');
     if (!slug) return Promise.reject(Error('Enter a move name.'));
     if (!movePending.has(slug))
         movePending.set(

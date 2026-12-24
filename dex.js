@@ -10,9 +10,10 @@ export const clean = (s) =>
         .trim();
 export const title = (s) =>
     s
+        .replace(/--(physical|special)$/, ' ($1)')
         .split('-')
-        .map((w) => w[0]?.toUpperCase() + w.slice(1))
-        .join(' ');
+        .map((w) => w ? w[0].toUpperCase() + w.slice(1) : '')
+        .join(' ').replace(/\((physical|special)\)/g, (_, c) => '(' + c[0].toUpperCase() + c.slice(1) + ')');
 export const stats = ['hp', 'attack', 'defense', 'special-attack', 'special-defense', 'speed'];
 export const statNames = ['HP', 'Atk', 'Def', 'SpA', 'SpD', 'Spe'];
 const regional = { alola: 'alolan', galar: 'galarian', hisui: 'hisuian', paldea: 'paldean' };
