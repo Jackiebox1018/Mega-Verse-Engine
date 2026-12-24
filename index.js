@@ -1,3 +1,4 @@
+import { resolveRedux, groupLearnset } from './learnsets.js';
 import { build, clear, settings, scope, registry, install, maxTokens } from './context.js';
 import {
     clean,
@@ -143,7 +144,7 @@ function show(tab = 'alola', term = '', filter = 'search') {
         orb = make('span', null, 'mv-orb'),
         titles = make('div');
     orb.setAttribute('aria-hidden', 'true');
-    titles.append(make('small', 'ROTOM-DEX \u00b7 MVE 0.8.3.1'), make('h2', 'Mega-Verse Dex'));
+    titles.append(make('small', 'ROTOM-DEX \u00b7 MVE 0.8.4'), make('h2', 'Mega-Verse Dex'));
     brand.append(orb, titles);
     head.append(
         brand,
@@ -705,6 +706,50 @@ function show(tab = 'alola', term = '', filter = 'search') {
         body.scrollTop = offset;
         return q ? summary(found.filter((r) => r.passives.length)) : '';
     }
+    function learnsetRows(host, rows, back) {
+        for (const [method, entries] of groupLearnset(rows)) {
+            const wrap = make('details');
+            wrap.open = method === 'level-up';
+            wrap.append(make('summary', title(method) + ' · ' + entries.length));
+            for (const m of entries) {
+                const row = button('', () => openMoveByName(m.name, back), 'mv-row mv-move');
+                row.append(make('span', m.name));
+                if (method === 'level-up') row.append(make('small', m.level ? 'Lv. ' + m.level : 'Evolution / reminder (verify)'));
+                wrap.append(row);
+            }
+            host.append(wrap);
+        }
+    }
+    function reduxLearnset(r, back) {
+        const panel = make('article');
+        panel.append(make('h3', 'Redux learnset · V1.5'));
+        const entry = resolveRedux(r.form);
+        if (!entry) panel.append(note('No structured approved learnset available. Canonical inheritance disabled.'));
+        else {
+            panel.append(note((entry.inherited ? 'Pre-Mega reference. ' : '') + 'Approved source-listed moves only; acquisition and inherited permissions may require further audit.'));
+            learnsetRows(panel, entry.rows, back);
+            if (entry.proposed.length) panel.append(note('Proposed egg / inherited moves (not confirmed): ' + entry.proposed.join(', ')));
+            panel.append(note(entry.restrictions), note('Redux V1.5 source UID ' + entry.sourceUid));
+        }
+        return panel;
+    }
+    function campaignLearnset(r, back) {
+        const panel = make('article');
+        panel.append(make('h3', 'Campaign learnset reference'));
+        const b = button('Load USUM baseline', async () => {
+            b.disabled = true;
+            try {
+                const form = (await catalog()).find(x => x.slug === r.slug);
+                if (!form) throw Error('No exact canonical form.');
+                const {data, source} = await loadForm(form);
+                panel.replaceChildren(make('h3', 'USUM baseline · ' + source), note('Canonical acquisition only. Campaign additions, removals and signature permissions are not fully audited.'));
+                if (!data.moves.length) panel.append(note('No exact USUM learnset available.'));
+                learnsetRows(panel, data.moves, back);
+            } catch(e) { panel.append(note(e.message)); b.disabled = false; }
+        }, 'mv-action');
+        panel.append(b);
+        return panel;
+    }
     function profile(r, offset) {
         search.blur();
         search.hidden = true;
@@ -855,6 +900,7 @@ function show(tab = 'alola', term = '', filter = 'search') {
                         'mv-quiet',
                     ),
                 );
+            box.append(campaignLearnset(r, returnHere));
             box.append(button('Open Pok\u00e9API learnset', () => select('canon', r.slug), 'mv-quiet'));
             const foot = make('details');
             foot.append(
@@ -1027,6 +1073,8 @@ function show(tab = 'alola', term = '', filter = 'search') {
             card.append(pair);
         }
         start(top, make('h2', r.form), card);
+        if (r.group === 'Redux' || r.form.startsWith('Redux ')) body.append(reduxLearnset(r, returnHere));
+        else body.append(note('Form-specific learnset permissions not yet audited; no automatic inheritance.'));
         if (r.mechanic) body.append(note(r.mechanic));
         if (r.note) body.append(note(r.note));
         if (r.proposal) body.append(make('p', 'Proposed only \u00b7 ' + r.proposal, 'mv-review'));
