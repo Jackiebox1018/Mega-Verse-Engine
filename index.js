@@ -31,6 +31,7 @@ import {
     findMoves,
     moveLine,
     moveInteractions,
+    moveConditions,
     bundledMoveCatalog,
 } from './dex.js';
 import { cachedIds, loadForm, loadMove, warmMoveCache, getCachedMoves, clearCache, getMoveCatalog, loadMoveCatalog } from './storage.js';
@@ -142,7 +143,7 @@ function show(tab = 'alola', term = '', filter = 'search') {
         orb = make('span', null, 'mv-orb'),
         titles = make('div');
     orb.setAttribute('aria-hidden', 'true');
-    titles.append(make('small', 'ROTOM-DEX \u00b7 MVE 0.8.3'), make('h2', 'Mega-Verse Dex'));
+    titles.append(make('small', 'ROTOM-DEX \u00b7 MVE 0.8.3.1'), make('h2', 'Mega-Verse Dex'));
     brand.append(orb, titles);
     head.append(
         brand,
@@ -367,7 +368,8 @@ function show(tab = 'alola', term = '', filter = 'search') {
         const status = clean(m.category) === 'status';
         const z = tags.has('z-move');
         const ohko = tags.has('ohko');
-        const power = status ? 'N/A' : ohko ? 'OHKO' : m.power != null && m.power > 0 ? String(m.power) : z ? 'Variable' : '—';
+        const info = moveConditions(m);
+        const power = info.fixed ? 'Fixed' : info.variable ? 'Variable' : status ? 'N/A' : ohko ? 'OHKO' : m.power != null && m.power > 0 ? String(m.power) : z ? 'Variable' : '—';
         const accuracy = m.accuracy > 0 ? m.accuracy + '%' : status && tags.has('accuracy-bypass') ? 'No check' : z || tags.has('accuracy-bypass') ? 'Never misses' : '—';
         const stats = make('div', null, 'mv-move-stats');
         for (const [label, value] of [['Power', power], ['Accuracy', accuracy], ['PP', m.pp ?? '—']]) {
@@ -375,6 +377,8 @@ function show(tab = 'alola', term = '', filter = 'search') {
         }
         card.append(make('p', (m.category || 'Unknown category') + (m.priority ? ' · Priority ' + (m.priority > 0 ? '+' : '') + m.priority : '')), stats);
         if (m.effect) card.append(make('p', m.effect));
+        for (const value of [info.fixed,info.variable,info.field]) if (value) card.append(note(value));
+        if (info.secondary) card.append(note('Secondary effect: '+info.secondary[0]+'% '+info.secondary[1]+'.'));
         const families = ['contact','ball-bomb','pulse','multihit','fixed-multihit','powder','dance','wind','recoil','draining','drain','healing','slicing','horn','piercing','drilling','ohko','sound','biting','punching','z-move','charging','recharge'];
         const names = {'ball-bomb':'Ball / Bomb','ohko':'OHKO','z-move':'Z-Move','fixed-multihit':'Fixed multihit'};
         const chips = make('div', null, 'mv-move-chips');

@@ -1,4 +1,4 @@
-# Mega-Verse Engine 0.8.3 — Expanded interactions preview
+# Mega-Verse Engine 0.8.3.1 — Expanded interactions preview
 
 Adds registry-backed ball/bomb, wind, powder, dance, recoil/crash, healing, low-power, priority, reflection and contact interaction previews. Sheer Force uses only explicit approved move rulings for now; canonical secondary-effect extraction is pending. No registry changes. Battle Armor and historical validation remain pending. Interactions are advisory, not battle execution. Replace all extension files and restart.
 
@@ -49,3 +49,6 @@ Preserves exact PokéAPI slugs, including double hyphens in generic Z-Move varia
 ## 0.8.1 classification integration
 
 Move cards show potential attacker/defender ability interactions and active registry definitions. Approved registry tags and horn/piercing/drilling/slicing rules are combined with a curated positive canonical tag list; it is not exhaustive. Missing tags do not establish ineligibility. Generic Z-Moves and known signature Z-Moves do not inherit ordinary classification benefits. OHKO moves retain tags but only the normal No Guard interaction is suggested. Fixed multihit moves do not receive Skill Link suggestions. Context adds conditional hints only for abilities already injected, within the existing budget. This is reference guidance, not a battle simulator. Rule 6 adds independent eligible offensive bonuses once. Battle Armor has a discrepancy between audit notes and the bundled registry; no mechanical change is applied. Historical metadata and full learnsets remain pending.
+
+## 0.8.3.1 — Conditional mechanics preview
+Adds a conservative manually curated Gen VII subset: 29 secondary-effect records, variable/fixed damage and weather/screen notes; No Guard and Compound Eyes previews. Does not infer secondary effects for unreviewed moves or overwrite custom overrides. Battle Armor conflict and full historical audit remain open. No battle execution. Existing registry files unchanged. Live testing pending.

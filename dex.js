@@ -1,3 +1,4 @@
+import { conditionalInfo } from './conditional.js';
 import { classificationRows } from './classification.js';
 // Files contain data only. No user query or imported text is ever interpolated into a URL.
 export const clean = (s) =>
@@ -712,6 +713,7 @@ export function classifyMove(m) {
     if (tags.has('fixed-multihit')) tags.add('multihit');
     return {...m, tags:[...tags], classificationSource:meta?.status || 'unclassified', sourceProperties:meta?.properties || {}};
 }
+export function moveConditions(m) { return conditionalInfo(m, clean(m.name)); }
 export function moveInteractions(m, abilityReg = null) {
     const tags = new Set(m.tags || []), rows = [], damaging = ['physical','special','adaptive'].includes(clean(m.category));
     const add = (name, role, effect) => rows.push({name, role, effect, definition: resolveAbility(abilityReg,name)?.definition || null});
@@ -731,7 +733,7 @@ export function moveInteractions(m, abilityReg = null) {
     const name = clean(m.name), type = clean(m.type), status = clean(m.category) === 'status';
     const available = (n, role, effect) => { if (resolveAbility(abilityReg,n)) add(n,role,effect); };
     if (tags.has('ball-bomb')) available('Bulletproof','Defender','Immune to eligible ball and bomb moves.');
-    if (tags.has('wind')) available('Wind Rider','Defender','Immune to wind moves; raises Attack one stage when hit.');
+    if (tags.has('wind')) available('Wind Rider','Defender','Immune to wind moves; raises Attack one stage when targeted by an eligible wind move.');
     if (tags.has('powder')) available('Overcoat','Defender','Blocks powder moves.');
     if (tags.has('dance')) available('Dancer','Observer','Copies eligible dance moves used by another Pokémon.');
     if (damaging && (tags.has('recoil') || tags.has('crash-damage'))) available('Reckless','Attacker','×1.2 damage for eligible recoil or crash moves.');
@@ -749,6 +751,18 @@ export function moveInteractions(m, abilityReg = null) {
     const eligible = ['blue moon','smite','floaty fall','splishy splash','buzzy buzz','sizzly slide'];
     const excluded = ['meteor crash','royal stinger','yggdrasil force','boiling fangs','transmute','feeding frenzy','hearth bloom','pitaya lancer','toxic needles','bravado','petal slash'];
     if (damaging && eligible.includes(name) && !excluded.includes(name)) available('Sheer Force','Attacker','×1.3 damage; removes eligible secondary effects (approved move ruling).');
+    const info = moveConditions(m);
+    if (damaging && info.secondary) {
+        const [chance, effect, target] = info.secondary;
+        if (!excluded.includes(name) && !eligible.includes(name)) available('Sheer Force','Attacker','×1.3 damage; removes eligible secondary effects.');
+        available('Serene Grace','Attacker',`${effect}: ${chance}% → ${Math.min(100,chance*2)}% (if eligible).`);
+        if (target !== 'self') available('Shield Dust','Defender','Prevents the incoming secondary effect: '+effect+'.');
+    }
+    if (info.variable && !rows.some(r=>r.name==='Technician') && !['hex','venoshock','facade'].includes(name)) available('Technician','Attacker','Conditional: ×1.5 only if evaluated base power is 60 or less.');
+    if (Number(m.accuracy)>0 && !tags.has('accuracy-bypass')) {
+        available('No Guard','Either','Bypasses normal accuracy checks; other immunities and restrictions remain.');
+        if (Number(m.accuracy)<100) available('Compound Eyes','Attacker',`Base accuracy ${m.accuracy}% → ${Math.min(100,Math.round(m.accuracy*130)/100)}% before other modifiers.`);
+    }
     return rows;
 }
 export function additiveOffense(bonuses) { return 1 + bonuses.reduce((sum, multiplier) => sum + multiplier - 1, 0); }
