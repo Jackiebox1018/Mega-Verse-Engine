@@ -142,7 +142,7 @@ function show(tab = 'alola', term = '', filter = 'search') {
         orb = make('span', null, 'mv-orb'),
         titles = make('div');
     orb.setAttribute('aria-hidden', 'true');
-    titles.append(make('small', 'ROTOM-DEX \u00b7 MVE 0.8.2'), make('h2', 'Mega-Verse Dex'));
+    titles.append(make('small', 'ROTOM-DEX \u00b7 MVE 0.8.2.1'), make('h2', 'Mega-Verse Dex'));
     brand.append(orb, titles);
     head.append(
         brand,
@@ -363,34 +363,49 @@ function show(tab = 'alola', term = '', filter = 'search') {
                   : 'USUM CANON';
         headRow.append(typePills([m.type || ""]), make('span', badgeText, 'mv-badge ' + (m.classification || '')));
         card.append(headRow);
-        for (const [lbl, val] of [
-            ['Category', m.category || '\u2014'],
-            ['Power', m.power ? String(m.power) : '\u2014'],
-            ['Accuracy', m.accuracy ? m.accuracy + '%' : '\u2014'],
-            ['PP', m.pp ? String(m.pp) : '\u2014'],
-            ['Priority', m.priority == null ? '—' : (m.priority > 0 ? '+' + m.priority : String(m.priority))],
-            ['Tags', m.tags?.length ? m.tags.join(', ') : 'None recorded'],
-            ['Classification source', m.classificationSource || 'Unclassified'],
-        ]) {
-            if (!val) continue;
-            const pair = make('div', null, 'mv-pair');
-            pair.append(make('small', lbl), make('span', val));
-            card.append(pair);
+        const tags = new Set(m.tags || []);
+        const status = clean(m.category) === 'status';
+        const z = tags.has('z-move');
+        const ohko = tags.has('ohko');
+        const power = status ? 'N/A' : ohko ? 'OHKO' : m.power != null && m.power > 0 ? String(m.power) : z ? 'Variable' : '—';
+        const accuracy = m.accuracy > 0 ? m.accuracy + '%' : status && tags.has('accuracy-bypass') ? 'No check' : z || tags.has('accuracy-bypass') ? 'Never misses' : '—';
+        const stats = make('div', null, 'mv-move-stats');
+        for (const [label, value] of [['Power', power], ['Accuracy', accuracy], ['PP', m.pp ?? '—']]) {
+            const cell = make('div'); cell.append(make('small', label), make('strong', String(value))); stats.append(cell);
         }
+        card.append(make('p', (m.category || 'Unknown category') + (m.priority ? ' · Priority ' + (m.priority > 0 ? '+' : '') + m.priority : '')), stats);
         if (m.effect) card.append(make('p', m.effect));
+        const families = ['contact','ball-bomb','pulse','multihit','fixed-multihit','powder','dance','wind','recoil','draining','drain','healing','slicing','horn','piercing','drilling','ohko','sound','biting','punching','z-move','charging','recharge'];
+        const names = {'ball-bomb':'Ball / Bomb','ohko':'OHKO','z-move':'Z-Move','fixed-multihit':'Fixed multihit'};
+        const chips = make('div', null, 'mv-move-chips');
+        for (const tag of families.filter(t => tags.has(t))) chips.append(make('span', names[tag] || tag[0].toUpperCase() + tag.slice(1)));
+        if (chips.childElementCount) card.append(make('h3', 'Move classifications'), chips);
+        if (z && !status) card.append(note('Damaging Z-Moves bypass normal accuracy checks and deal 25% damage through standard protection.'));
         start(top, make('h2', m.name), card);
         if (m.note) body.append(note(m.note));
-        if (m.classificationSource === "modern-source-extracted") body.append(note("Classification metadata from modern Showdown; historical Gen VII differences not fully audited."));
         const interactions = moveInteractions(m, abilities());
         if (interactions.length) {
             const panel = make('article');
-            panel.append(make('h3', 'Potential ability interactions'), note('Conditional on the actual ability, target and battle state. Independent offensive bonuses add under Rule 6.'));
-            for (const row of interactions) {
-                panel.append(make('p', row.name + ' · ' + row.role + ': ' + row.effect));
-                if (row.definition) panel.append(make('small', row.definition));
+            panel.append(make('h3', 'Potential ability interactions'), note('Conditional on active abilities and battle state. Independent offensive bonuses add under Rule 6.'));
+            for (const role of [...new Set(interactions.map(r => r.role))]) {
+                panel.append(make('h4', role));
+                for (const row of interactions.filter(r => r.role === role)) {
+                    const line = make('div', null, 'mv-move-interaction');
+                    line.append(make('strong', row.name), make('p', row.effect));
+                    if (row.definition) { const detail = make('details'); detail.append(make('summary','Ability definition'), make('p',row.definition)); line.append(detail); }
+                    panel.append(line);
+                }
             }
             body.append(panel);
         }
+        const advanced = make('details', null, 'mv-move-advanced');
+        advanced.append(make('summary', 'Advanced mechanical data'));
+        const flags = {'protect':'Blocked by standard protection','mirror':'Copyable by Mirror Move','metronome':'Callable by Metronome','distance':'Long-range targeting','reflectable':'Reflectable by Magic Coat / Magic Bounce','snatch':'Stealable by Snatch','accuracy-bypass':'No normal accuracy check'};
+        advanced.append(make('p','Priority: ' + (m.priority ?? 'Unknown')), make('p','All recorded tags: ' + ([...tags].join(', ') || 'None recorded')));
+        for (const tag of tags) if (flags[tag]) advanced.append(make('p', flags[tag]));
+        advanced.append(make('p','Classification source: ' + (m.classificationSource || 'Unclassified')));
+        if (m.classificationSource === 'modern-source-extracted') advanced.append(note('Modern Showdown metadata; historical Gen VII differences not fully audited.'));
+        body.append(advanced);
         return moveLine(m);
     }
 

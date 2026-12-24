@@ -1,4 +1,7 @@
-# Mega-Verse Engine 0.8.2 — Universal classification preview
+# Mega-Verse Engine 0.8.2.1 — Move Dex UI refinement
+
+Compact stats, move family chips, grouped interactions and expandable raw metadata. No registry or interaction rule changes. Historical review and Battle Armor reconciliation remain pending.
+
 
 Bundled offline index of IDs 1–742 and 822 classification records. Modern Showdown metadata is advisory; no modern stats/effects imported. PokéAPI details remain on demand. Existing imported registries remain authoritative for move mechanics. Historical validation, Battle Armor reconciliation, and live testing pending. No learnset changes. Replace extension files including new classification.js; restart.
 
