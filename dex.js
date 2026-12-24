@@ -327,7 +327,7 @@ export function validate(data) {
                 ['NPC', 'Player', 'Pending', 'Archive'].includes(r.bucket) &&
                     r.focus === (r.bucket !== 'Archive') &&
                     (r.bucket !== 'Player' || (safe(r.stone) && r.passive !== 'Pending')),
-                'Mega access',
+                'Mega access for ' + r.form,
             );
         }
     }
@@ -677,16 +677,32 @@ export function validateMoves(data) {
     }
     return {
         version: typeof data.version === 'string' ? data.version : '0.6',
-        max_canonical_move_id: Number.isInteger(data.max_canonical_move_id) ? data.max_canonical_move_id : 741,
-        excluded_moves: Array.isArray(data.excluded_moves) ? data.excluded_moves : ['Double Iron Bash'],
-        moves: data.moves,
+        max_canonical_move_id: Number.isInteger(data.max_canonical_move_id) ? data.max_canonical_move_id : 742,
+        excluded_moves: Array.isArray(data.excluded_moves) ? data.excluded_moves : [],
+        rules: data.rules || {},
+        moves: data.moves.filter(m => !m.mechanicsStatus || m.mechanicsStatus === "approved").map(m => {
+            if (!m.origin || (m.classification && m.effect)) return m;
+            const known = {"Spirit Shackle": {type:"Ghost",category:"Special",power:80,accuracy:100,pp:10,priority:0}, "Multi-Attack": {type:"Normal",category:"Physical",power:95,accuracy:100,pp:10,priority:0}, "Will-O-Wisp": {type:"Ghost",category:"Status",accuracy:85,pp:15,priority:0}, "Defog": {type:"Flying",category:"Status",pp:15,priority:0}, "Guardian of Alola": {type:"Variable",category:"Variable",power:190}, "Sinister Arrow Raid": {type:"Ghost",category:"Special",power:180}, "Let's Snuggle Forever": {type:"Fairy",category:"Special",power:190}};
+            const fields = Object.fromEntries(Object.entries(m).filter(([k,v]) => v != null));
+            return {...m, ...fields, ...known[m.name], type: known[m.name]?.type || (m.type === "originally" ? "Variable" : m.type ? title(m.type) : "Unresolved"), category: known[m.name]?.category || (m.category ? title(m.category) : "Unresolved"), classification: m.origin.startsWith("original_") ? "mega-verse-original" : "official-modified", effect:m.description, note:[m.distributionStatus,m.distribution].filter(Boolean).join(" · ")};
+        }),
     };
 }
 
 export function mergeMoves(reg, cached = []) {
     const map = new Map();
     for (const m of cached) if (m?.name) map.set(clean(m.name), m);
-    for (const m of reg?.moves || []) if (m?.name) map.set(clean(m.name), m);
+    for (const m of reg?.moves || []) if (m?.name) {
+        const key = clean(m.name), base = map.get(key) || {};
+        const fields = Object.fromEntries(Object.entries(m).filter(([k,v]) => v != null && v !== 'Unresolved'));
+        map.set(key, {...base, ...fields, tags: [...new Set([...(base.tags || []), ...(m.tags || [])])]});
+    }
+    for (const [rule, tag] of [['horn','horn'],['piercing','piercing'],['drilling','drilling'],['slicingAdditions','slicing']]) {
+        for (const name of reg?.rules?.[rule] || []) {
+            const key = clean(name), m = map.get(key);
+            if (m) map.set(key, {...m, tags: [...new Set([...(m.tags || []), tag])]});
+        }
+    }
     return map;
 }
 

@@ -117,7 +117,7 @@ async function fetchMove(slug, force) {
         });
         if (!res.ok) throw Error('Pok\u00e9API returned HTTP ' + res.status);
         const data = compactMove(await res.json());
-        if (data.id > 741) throw Error(data.name + ' (#' + data.id + ') is outside the USUM 1\u2013741 move cap.');
+        if (data.id > 742) throw Error(data.name + ' (#' + data.id + ') is outside the USUM 1\u2013742 move cap.');
         try {
             await run('moves', 'put', data);
         } catch {

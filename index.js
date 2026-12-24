@@ -140,7 +140,7 @@ function show(tab = 'alola', term = '', filter = 'search') {
         orb = make('span', null, 'mv-orb'),
         titles = make('div');
     orb.setAttribute('aria-hidden', 'true');
-    titles.append(make('small', 'ROTOM-DEX \u00b7 MVE 0.6'), make('h2', 'Mega-Verse Dex'));
+    titles.append(make('small', 'ROTOM-DEX \u00b7 MVE 0.7.6.1'), make('h2', 'Mega-Verse Dex'));
     brand.append(orb, titles);
     head.append(
         brand,
@@ -286,20 +286,20 @@ function show(tab = 'alola', term = '', filter = 'search') {
                     (reg ? 'Registry ' + reg.version : 'No Move Registry') +
                     ' \u00b7 ' +
                     cached.length +
-                    ' cached canon (USUM 1\u2013741)',
+                    ' cached canon (USUM 1\u2013742)',
             ),
         );
         if (q && !map.has(clean(q))) {
             body.append(
                 button(
-                    'Look up \u201c' + q + '\u201d on Pok\u00e9API (USUM 1\u2013741)',
+                    'Look up \u201c' + q + '\u201d on Pok\u00e9API (USUM 1\u2013742)',
                     () => openMoveByName(q, () => moveList(false, offset)),
                     'mv-action',
                 ),
             );
         }
         if (!found.length) {
-            body.append(note('No local moves match. Import MVE_0_6_Move_Registry_RC1.json or search Pok\u00e9API above.'));
+            body.append(note('No local moves match. Import MVE_0_7_6_Move_Registry.json or search Pok\u00e9API above.'));
         }
         const list = make('div', null, 'mv-list');
         for (const m of found) {
@@ -327,7 +327,7 @@ function show(tab = 'alola', term = '', filter = 'search') {
         );
         try {
             const { data } = await loadMove(name);
-            if (current(id)) moveCard(data, onBack);
+            if (current(id)) moveCard(mergeMoves(reg, [data]).get(clean(data.name)) || data, onBack);
         } catch (e) {
             if (current(id)) {
                 body.replaceChildren(
@@ -344,7 +344,7 @@ function show(tab = 'alola', term = '', filter = 'search') {
         const top = make('div', null, 'mv-split');
         top.append(
             button('\u2039 Back', onBack || (() => moveList()), 'mv-quiet'),
-            make('small', m.id ? 'MOVE #' + m.id : 'MVE MOVE'),
+            make('small', typeof m.id === 'number' ? 'MOVE #' + m.id : (m.id || 'MVE MOVE')),
         );
         const card = make('article');
         const headRow = make('div', null, 'mv-split');
@@ -361,7 +361,7 @@ function show(tab = 'alola', term = '', filter = 'search') {
             ['Power', m.power ? String(m.power) : '\u2014'],
             ['Accuracy', m.accuracy ? m.accuracy + '%' : '\u2014'],
             ['PP', m.pp ? String(m.pp) : '\u2014'],
-            ['Priority', m.priority ? (m.priority > 0 ? '+' + m.priority : String(m.priority)) : '0'],
+            ['Priority', m.priority == null ? '—' : (m.priority > 0 ? '+' + m.priority : String(m.priority))],
             ['Tags', m.tags?.length ? m.tags.join(', ') : ''],
         ]) {
             if (!val) continue;
@@ -385,7 +385,7 @@ function show(tab = 'alola', term = '', filter = 'search') {
         if (!reg) {
             start(
                 make('h3', 'Ability Registry'),
-                note('Import MVE_0_6_Ability_Registry_RC1.json in Storage to browse and auto-inject ability definitions.'),
+                note('Import MVE_0_6_1_Ability_Registry.json in Storage to browse and auto-inject ability definitions.'),
                 button('Open storage', () => select('saved'), 'mv-action'),
             );
             return '';
@@ -1346,7 +1346,7 @@ function show(tab = 'alola', term = '', filter = 'search') {
             note(
                 abReg
                     ? abReg.abilities.length + ' abilities loaded \u00b7 ' + abReg.version
-                    : 'Import MVE_0_6_Ability_Registry_RC1.json to unlock the Ability Dex and auto-linked ability context.',
+                    : 'Import MVE_0_6_1_Ability_Registry.json to unlock the Ability Dex and auto-linked ability context.',
             ),
             abInput,
             button(
@@ -1403,11 +1403,11 @@ function show(tab = 'alola', term = '', filter = 'search') {
             }
         };
         body.append(
-            make('h3', 'Move Registry (0.6)'),
+            make('h3', 'Move Registry (0.7.6)'),
             note(
                 mvReg
                     ? mvReg.moves.length + ' moves loaded \u00b7 ' + mvReg.version + ' (USUM 1\u2013' + mvReg.max_canonical_move_id + ')'
-                    : 'Import MVE_0_6_Move_Registry_RC1.json for UBS/UFM move overrides and Horn/Piercing/Drilling tags.',
+                    : 'Import MVE_0_7_6_Move_Registry.json for UBS/UFM move overrides and Horn/Piercing/Drilling tags.',
             ),
             mvInput,
             button(

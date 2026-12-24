@@ -1,4 +1,4 @@
-import { clean, resolved, resolveAbility } from './dex.js';
+import { clean, resolved, resolveAbility, mergeMoves, moveLine } from './dex.js';
 
 export const slot = 'mve_ubsufm_reference';
 const tokens = (s) => (s ? Math.ceil(new TextEncoder().encode(s).length / 4) : 0);
@@ -176,11 +176,11 @@ export function maxTokens(maxContext = 0) {
     return maxContext > 0 ? Math.max(1, Math.floor(maxContext / 2)) : 0;
 }
 
-export function build(pack, chat, prefs, maxContext = 0, abilityReg = null) {
+export function build(pack, chat, prefs, maxContext = 0, abilityReg = null, moveReg = null, cachedMoves = []) {
     const idx = registry(pack);
     const cap = maxTokens(maxContext);
     const budget = cap > 0 ? Math.min(prefs.limit, cap) : prefs.limit;
-    const result = { text: '', used: [], abilities: [], skipped: [], size: 0, budget };
+    const result = { text: '', used: [], abilities: [], moves: [], skipped: [], size: 0, budget };
     if (!idx) return result;
     const candidates = new Set(prefs.pins);
     if (prefs.depth) {
@@ -229,6 +229,20 @@ export function build(pack, chat, prefs, maxContext = 0, abilityReg = null) {
             }
         }
     }
+    if (prefs.depth && moveReg) {
+        const recent = chat.filter(x => !x?.is_system && !x?.extra?.tool_invocations && typeof x?.mes === 'string').slice(-prefs.depth);
+        const words = ' ' + clean(recent.map(x => x.mes).join(' ').slice(-12000)) + ' ';
+        for (const m of mergeMoves(moveReg, cachedMoves).values()) {
+            if (result.moves.length >= 4) break;
+            if (!words.includes(' ' + clean(m.name) + ' ')) continue;
+            const line = 'Move · ' + moveLine(m);
+            if (line.length > 900 || /[<>{}|\x00-\x1f]/.test(line)) continue;
+            const proposal = (result.text || header) + '\n' + line;
+            const size = tokens(proposal);
+            if (size > budget) continue;
+            result.text = proposal; result.size = size; result.moves.push(m.name);
+        }
+    }
     return result;
 }
 
@@ -264,7 +278,7 @@ export function clear(ctx) {
     if (ctx.extensionPrompts?.[slot]) delete ctx.extensionPrompts[slot];
 }
 
-export function install(getContext, getPack, getAbilities) {
+export function install(getContext, getPack, getAbilities, getMoves, getCachedMoves) {
     const ctx = getContext();
     const events = ctx.eventTypes || ctx.event_types;
     for (const name of ['GENERATION_STARTED', 'GENERATION_STOPPED', 'GENERATION_ENDED', 'CHAT_CHANGED']) {
@@ -283,7 +297,7 @@ export function install(getContext, getPack, getAbilities) {
             const prefs = settings(c, pack);
             if (!prefs.enabled) return;
             const abReg = getAbilities ? getAbilities() : null;
-            const data = build(pack, chat, prefs, maxContext, abReg);
+            const data = build(pack, chat, prefs, maxContext, abReg, getMoves?.(), getCachedMoves?.() || []);
             // In-chat system at depth one, excluded from World Info scanning.
             if (data.text) c.setExtensionPrompt(slot, data.text, 1, 1, false, 0);
         } catch {
