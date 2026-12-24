@@ -26,8 +26,12 @@ import {
     resolveAbility,
     findAbilities,
     abilityLine,
+    validateMoves,
+    mergeMoves,
+    findMoves,
+    moveLine,
 } from './dex.js';
-import { cachedIds, loadForm, clearCache } from './storage.js';
+import { cachedIds, loadForm, loadMove, warmMoveCache, getCachedMoves, clearCache } from './storage.js';
 
 const ctx = () => globalThis.SillyTavern.getContext();
 const legacyKey = 'MVE.Alola.1',
@@ -35,7 +39,8 @@ const legacyKey = 'MVE.Alola.1',
     fourKey = 'MVE.Alola.4',
     oldKey = 'MVE.Alola.41',
     packKey = 'MVE.Alola.5',
-    abilityKey = 'MVE.Abilities.6';
+    abilityKey = 'MVE.Abilities.6',
+    moveKey = 'MVE.Moves.6';
 let indexPromise, dialog;
 function catalog() {
     return (indexPromise ??= fetch(new URL('./catalog.json', import.meta.url))
@@ -71,6 +76,16 @@ function abilities() {
         cachedAbText = raw;
     }
     return cachedAb;
+}
+let cachedMv, cachedMvText;
+function moveRegistry() {
+    const raw = ctx().accountStorage.getItem(moveKey);
+    if (!raw) return null;
+    if (cachedMvText !== raw) {
+        cachedMv = validateMoves(JSON.parse(raw));
+        cachedMvText = raw;
+    }
+    return cachedMv;
 }
 const pack = () => database()?.records ?? [];
 function make(tag, text, cls) {
@@ -164,6 +179,7 @@ function show(tab = 'alola', term = '', filter = 'search') {
     ];
     let mode = 'All',
         abFilter = 'All',
+        mvFilter = 'All',
         sort = 'Dex',
         local;
     const project = () => (local ??= pack());
@@ -216,11 +232,147 @@ function show(tab = 'alola', term = '', filter = 'search') {
         if (tab === 'context') return contextPanel();
         if (tab === 'saved') return storage();
         if (tab === 'alola') {
-            mode = kind === 'abilities' ? 'Abilities' : 'All';
+            mode = kind === 'abilities' ? 'Abilities' : kind === 'moves' ? 'Moves' : 'All';
             if (mode === 'Abilities') return abilityList(Boolean(value));
+            if (mode === 'Moves') return moveList(Boolean(value));
             return alola(true);
         }
         return browse(Boolean(value));
+    }
+
+    function moveList(openExact = false, offset = 0) {
+        let reg = null;
+        try {
+            reg = moveRegistry();
+        } catch (e) {
+            return fail(e);
+        }
+        search.hidden = false;
+        search.placeholder = 'Move name, type, tag or effect';
+        search.setAttribute('aria-label', search.placeholder);
+        const q = search.value.trim();
+        const cached = getCachedMoves();
+        const map = mergeMoves(reg, cached);
+        if (openExact && q && map.has(clean(q))) {
+            return moveCard(map.get(clean(q)), () => moveList(false, offset));
+        }
+        const found = findMoves(reg, cached, q, mvFilter);
+        start();
+        const topChips = make('div', null, 'mv-chips');
+        topChips.append(
+            button('\u2039 UBS/UFM Dex', () => {
+                mode = 'All';
+                alola();
+            }, 'mv-quiet'),
+        );
+        for (const key of ['All', 'Original', 'Modified', 'Tagged', 'Canon']) {
+            const b = button(
+                key,
+                () => {
+                    mvFilter = key;
+                    moveList();
+                },
+                mvFilter === key ? 'mv-action' : '',
+            );
+            b.setAttribute('aria-pressed', String(mvFilter === key));
+            topChips.append(b);
+        }
+        body.append(topChips);
+        body.append(
+            make(
+                'small',
+                found.length +
+                    ' moves \u00b7 ' +
+                    (reg ? 'Registry ' + reg.version : 'No Move Registry') +
+                    ' \u00b7 ' +
+                    cached.length +
+                    ' cached canon (USUM 1\u2013741)',
+            ),
+        );
+        if (q && !map.has(clean(q))) {
+            body.append(
+                button(
+                    'Look up \u201c' + q + '\u201d on Pok\u00e9API (USUM 1\u2013741)',
+                    () => openMoveByName(q, () => moveList(false, offset)),
+                    'mv-action',
+                ),
+            );
+        }
+        if (!found.length) {
+            body.append(note('No local moves match. Import MVE_0_6_Move_Registry_RC1.json or search Pok\u00e9API above.'));
+        }
+        const list = make('div', null, 'mv-list');
+        for (const m of found) {
+            const b = button('', () => moveCard(m, () => moveList(false, body.scrollTop)), 'mv-special');
+            const left = make('span', m.name);
+            const bp = m.power ? m.power + ' BP' : m.category;
+            const acc = m.accuracy ? m.accuracy + '%' : '\u2014';
+            left.append(make('small', m.category + ' \u00b7 ' + bp + ' \u00b7 ' + acc));
+            b.append(left, typePills([m.type]), make('span', '\u203a', 'mv-go'));
+            list.append(b);
+        }
+        body.append(list);
+        body.scrollTop = offset;
+        return '';
+    }
+
+    async function openMoveByName(name, onBack) {
+        const reg = moveRegistry();
+        const map = mergeMoves(reg, getCachedMoves());
+        const hit = map.get(clean(name));
+        if (hit) return moveCard(hit, onBack);
+        const id = start(
+            button('\u2039 Back', onBack || (() => moveList()), 'mv-quiet'),
+            note('Looking up ' + name + ' in Pok\u00e9API\u2026'),
+        );
+        try {
+            const { data } = await loadMove(name);
+            if (current(id)) moveCard(data, onBack);
+        } catch (e) {
+            if (current(id)) {
+                body.replaceChildren(
+                    button('\u2039 Back', onBack || (() => moveList()), 'mv-quiet'),
+                    note(e.message),
+                );
+            }
+        }
+    }
+
+    function moveCard(m, onBack) {
+        search.blur();
+        search.hidden = true;
+        const top = make('div', null, 'mv-split');
+        top.append(
+            button('\u2039 Back', onBack || (() => moveList()), 'mv-quiet'),
+            make('small', m.id ? 'MOVE #' + m.id : 'MVE MOVE'),
+        );
+        const card = make('article');
+        const headRow = make('div', null, 'mv-split');
+        const badgeText =
+            m.classification === 'mega-verse-original'
+                ? 'ORIGINAL'
+                : m.classification === 'official-modified'
+                  ? 'MODIFIED'
+                  : 'USUM CANON';
+        headRow.append(typePills([m.type]), make('span', badgeText, 'mv-badge ' + (m.classification || '')));
+        card.append(headRow);
+        for (const [lbl, val] of [
+            ['Category', m.category || '\u2014'],
+            ['Power', m.power ? String(m.power) : '\u2014'],
+            ['Accuracy', m.accuracy ? m.accuracy + '%' : '\u2014'],
+            ['PP', m.pp ? String(m.pp) : '\u2014'],
+            ['Priority', m.priority ? (m.priority > 0 ? '+' + m.priority : String(m.priority)) : '0'],
+            ['Tags', m.tags?.length ? m.tags.join(', ') : ''],
+        ]) {
+            if (!val) continue;
+            const pair = make('div', null, 'mv-pair');
+            pair.append(make('small', lbl), make('span', val));
+            card.append(pair);
+        }
+        if (m.effect) card.append(make('p', m.effect));
+        start(top, make('h2', m.name), card);
+        if (m.note) body.append(note(m.note));
+        return moveLine(m);
     }
 
     function abilityList(openExact = false, offset = 0) {
@@ -274,12 +426,7 @@ function show(tab = 'alola', term = '', filter = 'search') {
             for (const rule of reg.global_rules) rules.append(note(rule));
             body.append(rules);
         }
-        body.append(
-            make(
-                'small',
-                found.length + ' abilities \u00b7 Registry ' + reg.version,
-            ),
-        );
+        body.append(make('small', found.length + ' abilities \u00b7 Registry ' + reg.version));
         if (!found.length) body.append(note('No matching abilities. Try All or a shorter search.'));
         const list = make('div', null, 'mv-list');
         for (const a of found) {
@@ -363,13 +510,14 @@ function show(tab = 'alola', term = '', filter = 'search') {
             }
             body.append(list);
         } else {
-            body.append(note('No active Alola 0.5 distribution recorded.'));
+            body.append(note('No active Alola distribution recorded.'));
         }
         return abilityLine(a);
     }
 
     function alola(openExact = false, offset = 0) {
         if (mode === 'Abilities') return abilityList(openExact, offset);
+        if (mode === 'Moves') return moveList(openExact, offset);
         let rows;
         try {
             rows = project();
@@ -379,7 +527,7 @@ function show(tab = 'alola', term = '', filter = 'search') {
         if (!rows.length) {
             start(
                 make('h3', 'Add your Alola Dex'),
-                note('Choose the UBS/UFM 0.5 JSON in Storage. Your old 0.2 passive pack also works.'),
+                note('Choose the UBS/UFM Alola JSON in Storage. Your old 0.2 passive pack also works.'),
                 button('Open storage', () => select('saved'), 'mv-action'),
             );
             return '';
@@ -436,10 +584,17 @@ function show(tab = 'alola', term = '', filter = 'search') {
                 abBtn.setAttribute('aria-pressed', 'false');
                 controls.append(abBtn);
             }
+            const mvBtn = button('Moves', () => {
+                mode = 'Moves';
+                search.value = '';
+                moveList();
+            });
+            mvBtn.setAttribute('aria-pressed', 'false');
+            controls.append(mvBtn);
             body.append(controls);
         } else
             body.append(
-                note('0.2 passive view. Import the 0.5 pack to add stats, evolutions and comparisons.'),
+                note('0.2 passive view. Import the 0.5/0.6 pack to add stats, evolutions and comparisons.'),
             );
         const line = make('div', null, 'mv-split');
         line.append(
@@ -695,7 +850,7 @@ function show(tab = 'alola', term = '', filter = 'search') {
             return void start(
                 make('h3', 'Special forms'),
                 note(
-                    'Import the Alola 0.5 pack to unlock this tab. Your existing profiles are still available.',
+                    'Import the Alola 0.5/0.6 pack to unlock this tab. Your existing profiles are still available.',
                 ),
                 button('Open storage', () => select('saved'), 'mv-action'),
             );
@@ -904,12 +1059,14 @@ function show(tab = 'alola', term = '', filter = 'search') {
         if (!idx)
             return void start(
                 make('h3', 'Context injection'),
-                note('Import the Alola 0.5 database first. Earlier packs still work for browsing.'),
+                note('Import the Alola 0.5/0.6 database first. Earlier packs still work for browsing.'),
                 button('Open storage', () => select('saved'), 'mv-action'),
             );
         const prefs = settings(c, data);
         const cap = maxTokens(c.maxContext);
         const abReg = abilities();
+        const mvReg = moveRegistry();
+        const cachedMv = getCachedMoves();
         function save(changes) {
             if (!key || key !== scope(ctx())) return contextPanel();
             clear(ctx());
@@ -932,7 +1089,8 @@ function show(tab = 'alola', term = '', filter = 'search') {
             note(
                 key
                     ? 'This chat only. Matching Dex facts' +
-                          (abReg ? ' + custom/modified ability definitions' : '') +
+                          (abReg ? ' + abilities' : '') +
+                          (mvReg || cachedMv.length ? ' + moves' : '') +
                           ' go to your model with each reply.'
                     : 'Open a character or group chat to enable injection. You can still test names below.',
             ),
@@ -946,7 +1104,7 @@ function show(tab = 'alola', term = '', filter = 'search') {
         const display = () => {
             const query = trial.value.trim();
             const list = query ? [{ mes: query }] : c.chat;
-            const plan = build(data, list, prefs, c.maxContext, abReg);
+            const plan = build(data, list, prefs, c.maxContext, abReg, mvReg, cachedMv);
             result.replaceChildren(
                 make(
                     'small',
@@ -956,12 +1114,13 @@ function show(tab = 'alola', term = '', filter = 'search') {
                         ' / ' +
                         plan.budget.toLocaleString() +
                         ' tokens' +
-                        (plan.abilities.length ? ' \u00b7 +' + plan.abilities.length + ' abilities' : ''),
+                        (plan.abilities.length ? ' \u00b7 +' + plan.abilities.length + ' ab' : '') +
+                        (plan.moves.length ? ' \u00b7 +' + plan.moves.length + ' mv' : ''),
                 ),
                 make(
                     'p',
                     plan.text ||
-                        (prefs.depth ? 'No exact matches. Try \u201cMega Zeraora\u201d.' : 'Only pins are included.'),
+                        (prefs.depth ? 'No exact matches. Try \u201cDecidueye used Spirit Shackle\u201d.' : 'Only pins are included.'),
                 ),
             );
             if (plan.skipped.length) result.append(note('Outside the limit \u00b7 ' + plan.skipped.join(', ')));
@@ -1048,7 +1207,7 @@ function show(tab = 'alola', term = '', filter = 'search') {
         }
         body.append(
             note(
-                'Pins come first. Up to 3 pins and 4 profiles total. Custom/modified abilities auto-link when the Ability Registry is loaded. Token counts are estimated (~4 chars/token) and capped at 50% of active context.',
+                'Pins come first. Up to 3 pins and 4 profiles total. Custom/modified abilities auto-link; moves inject from the Move Registry and cached USUM moves (common single-word moves require a battle cue like \u201cused Protect\u201d).',
             ),
         );
         display();
@@ -1123,12 +1282,12 @@ function show(tab = 'alola', term = '', filter = 'search') {
                               : [packKey, oldKey, fourKey].includes(activeKey())
                                 ? database().special.length + ' special profiles \u00b7 ' + database().edition
                                 : 'Alola pack \u00b7 0.3')
-                    : 'Select the Alola 0.5 JSON from Files. It saves to this ST account.',
+                    : 'Select the Alola 0.5/0.6 JSON from Files. It saves to this ST account.',
             ),
             input,
             button(
                 count && activeKey() !== packKey
-                    ? 'Upgrade to 0.5'
+                    ? 'Upgrade to 0.6'
                     : count
                       ? 'Replace pack'
                       : 'Import Alola pack',
@@ -1214,6 +1373,67 @@ function show(tab = 'alola', term = '', filter = 'search') {
                 ),
             );
 
+        // Move Registry Storage
+        let mvReg = null;
+        try {
+            mvReg = moveRegistry();
+        } catch {
+            body.append(note('Invalid saved Move Registry. Import a fresh copy.'));
+        }
+        const mvInput = make('input');
+        mvInput.type = 'file';
+        mvInput.accept = '.json,application/json';
+        mvInput.hidden = true;
+        const mvMsg = note('');
+        mvInput.onchange = async () => {
+            const file = mvInput.files?.[0];
+            mvInput.value = '';
+            if (!file) return;
+            try {
+                if (file.size > 4000000) throw Error('Move Registry file is too large.');
+                const next = validateMoves(JSON.parse(await file.text()));
+                if (!current(id)) return;
+                ctx().accountStorage.setItem(moveKey, JSON.stringify(next));
+                cachedMv = null;
+                cachedMvText = null;
+                clear(ctx());
+                storage();
+            } catch (e) {
+                mvMsg.textContent = e.message;
+            }
+        };
+        body.append(
+            make('h3', 'Move Registry (0.6)'),
+            note(
+                mvReg
+                    ? mvReg.moves.length + ' moves loaded \u00b7 ' + mvReg.version + ' (USUM 1\u2013' + mvReg.max_canonical_move_id + ')'
+                    : 'Import MVE_0_6_Move_Registry_RC1.json for UBS/UFM move overrides and Horn/Piercing/Drilling tags.',
+            ),
+            mvInput,
+            button(
+                mvReg ? 'Replace Move Registry' : 'Import Move Registry',
+                () => mvInput.click(),
+                mvReg ? 'mv-quiet' : 'mv-action',
+            ),
+            mvMsg,
+        );
+        if (mvReg)
+            body.append(
+                button(
+                    'Remove Move Registry',
+                    () => {
+                        if (confirm('Remove the Move Registry from this ST account?')) {
+                            ctx().accountStorage.removeItem(moveKey);
+                            cachedMv = null;
+                            cachedMvText = null;
+                            clear(ctx());
+                            storage();
+                        }
+                    },
+                    'mv-quiet',
+                ),
+            );
+
         if (count > 220) {
             if (
                 ctx().accountStorage.getItem(legacyKey) ||
@@ -1254,14 +1474,17 @@ function show(tab = 'alola', term = '', filter = 'search') {
         }
         const ids = await cachedIds();
         if (!current(id)) return;
+        const cachedMvCount = getCachedMoves().length;
         body.append(
             make('h3', 'Pok\u00e9API cache'),
             note(
                 ids.size +
-                    ' records in this browser. Saved lookups work without Pok\u00e9API while ST is available. Clearing site data can remove them.',
+                    ' Pok\u00e9mon and ' +
+                    cachedMvCount +
+                    ' USUM moves cached in this browser. Saved lookups work offline while ST is available.',
             ),
         );
-        if (ids.size)
+        if (ids.size || cachedMvCount)
             body.append(
                 button(
                     'Clear Pok\u00e9API cache',
@@ -1280,7 +1503,7 @@ function show(tab = 'alola', term = '', filter = 'search') {
             );
         body.append(
             note(
-                'Search runs locally. Opening a live canon record sends its form name to pokeapi.co. Context injection reads the selected message window locally when enabled.',
+                'Search runs locally. Opening a live canon record sends its name to pokeapi.co. Context injection reads the selected message window locally when enabled.',
             ),
         );
     }
@@ -1427,7 +1650,7 @@ function show(tab = 'alola', term = '', filter = 'search') {
         if (campaign) body.append(button('View UBS/UFM', () => select('alola', campaign.form), 'mv-action'));
         body.append(
             make('h3', 'Ultra Sun / Ultra Moon'),
-            note('Canonical learnset only. Availability and project changes are separate.'),
+            note('Tap any move to inspect its stats and cache it for Context injection.'),
         );
         if (!data.moves.length)
             body.append(
@@ -1442,7 +1665,11 @@ function show(tab = 'alola', term = '', filter = 'search') {
             wrap.open = key === 'level-up';
             wrap.append(make('summary', title(key) + ' \u00b7 ' + group.length));
             for (const m of group) {
-                const row = make('div', null, 'mv-move');
+                const row = button(
+                    '',
+                    () => openMoveByName(m.name, () => detail(form)),
+                    'mv-row mv-move',
+                );
                 row.append(make('span', m.name));
                 if (key === 'level-up')
                     row.append(make('small', m.level ? 'Lv. ' + m.level : 'Lv. 0 / evolution'));
@@ -1457,6 +1684,7 @@ function show(tab = 'alola', term = '', filter = 'search') {
         if (tab === 'forms') forms();
         else if (tab === 'canon') browse();
         else if (mode === 'Abilities') abilityList();
+        else if (mode === 'Moves') moveList();
         else alola();
     };
     search.onkeydown = (e) => {
@@ -1465,6 +1693,7 @@ function show(tab = 'alola', term = '', filter = 'search') {
             if (tab === 'forms') forms(true);
             else if (tab === 'canon') browse(true);
             else if (mode === 'Abilities') abilityList(true);
+            else if (mode === 'Moves') moveList(true);
             else alola(true);
         }
         e.stopPropagation();
@@ -1474,6 +1703,7 @@ function show(tab = 'alola', term = '', filter = 'search') {
 
 const { SlashCommandParser, SlashCommand, SlashCommandArgument, ARGUMENT_TYPE } = ctx();
 for (const [name, help] of Object.entries({
+    mvmove: 'Browse the Move Dex or look up a specific move.',
     mvability: 'Browse the Ability Registry or look up a specific ability.',
     mvcontext: 'Preview or enable mechanical context in this chat.',
     mvhabitat: 'Find ordinary Alola locations by area, Pok\u00e9mon or former scan target.',
@@ -1496,12 +1726,15 @@ for (const [name, help] of Object.entries({
                 SlashCommandArgument.fromProps({
                     description: help,
                     typeList: ARGUMENT_TYPE.STRING,
-                    isRequired: !['mve', 'mvforms', 'mvdex', 'mvcontext', 'mvability'].includes(name),
+                    isRequired: !['mve', 'mvforms', 'mvdex', 'mvcontext', 'mvability', 'mvmove'].includes(name),
                 }),
             ],
             callback: async (_, value) => {
                 const q = String(value ?? '').trim();
                 try {
+                    if (name === 'mvmove') {
+                        return (await show('alola', q, 'moves')) ?? '';
+                    }
                     if (name === 'mvability') {
                         return (await show('alola', q, 'abilities')) ?? '';
                     }
@@ -1563,5 +1796,6 @@ function mount() {
     menu.append(btn);
 }
 mount();
-install(ctx, database, abilities);
+warmMoveCache();
+install(ctx, database, abilities, moveRegistry, getCachedMoves);
 ctx().eventSource.on(ctx().event_types.APP_READY, mount);
