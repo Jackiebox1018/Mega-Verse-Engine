@@ -144,7 +144,7 @@ function show(tab = 'alola', term = '', filter = 'search') {
         orb = make('span', null, 'mv-orb'),
         titles = make('div');
     orb.setAttribute('aria-hidden', 'true');
-    titles.append(make('small', 'ROTOM-DEX \u00b7 MVE 0.8.4'), make('h2', 'Mega-Verse Dex'));
+    titles.append(make('small', 'ROTOM-DEX \u00b7 MVE 0.8.4.1'), make('h2', 'Mega-Verse Dex'));
     brand.append(orb, titles);
     head.append(
         brand,
@@ -782,6 +782,7 @@ function show(tab = 'alola', term = '', filter = 'search') {
                 : Array.isArray(v)
                   ? v.join(' / ')
                   : v || 'None';
+        const returnHere = () => profile(r, offset);
         function draw(compare) {
             group.replaceChildren(
                 button('UBS/UFM', () => draw(false), compare ? '' : 'mv-action'),
@@ -821,7 +822,6 @@ function show(tab = 'alola', term = '', filter = 'search') {
                     line = make('div', null, 'mv-split');
                 line.append(typePills(p.types), make('b', 'BST ' + bst(p)));
                 card.append(line, statBars(p.stats));
-                const returnHere = () => profile(r, offset);
                 for (const [k, name] of [
                     ['main', 'Main'],
                     ['hidden', 'Hidden'],

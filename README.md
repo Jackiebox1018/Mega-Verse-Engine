@@ -1,4 +1,4 @@
-# Mega-Verse Engine 0.8.4 — Learnset integration preview
+# Mega-Verse Engine 0.8.4.1 — Learnset profile hotfix
 
 Adds registry-backed ball/bomb, wind, powder, dance, recoil/crash, healing, low-power, priority, reflection and contact interaction previews. Sheer Force uses only explicit approved move rulings for now; canonical secondary-effect extraction is pending. No registry changes. Battle Armor and historical validation remain pending. Interactions are advisory, not battle execution. Replace all extension files and restart.
 
@@ -58,3 +58,7 @@ Adds a conservative manually curated Gen VII subset: 29 secondary-effect records
 - Redux V1.5 structured source-listed level-up, TM/tutor and egg data where present; proposed eggs separated. No canonical fallback for Redux.
 - Missing source sections remain unresolved. No comprehensive campaign legality, evolution inheritance, or signature audit yet.
 - Existing registries and cache retained.
+
+## 0.8.4.1
+
+Fixed the campaign profile return callback scope so the USUM baseline learnset loader and source controls render. Redux learnsets and registries are unchanged. Live SillyTavern verification pending.
