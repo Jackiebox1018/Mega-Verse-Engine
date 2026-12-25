@@ -329,11 +329,11 @@ export function build(pack, chat, prefs, maxContext = 0, abilityReg = null, move
                 if (abilityReg) {
                     const syn = evaluateContextSynergy(m, row, abilityReg);
                     if (syn.confirmed.length) {
-                        extras.push('Confirmed (' + row.form + '): ' + syn.confirmed.join('; '));
+                        extras.push('Confirmed (' + row.form + '): ' + syn.confirmed.map((s) => s.replace(/\.$/, '')).join('; '));
                         synAdded++;
                     }
                     if (syn.conditional.length) {
-                        extras.push('Conditional (' + row.form + '): ' + syn.conditional.join('; '));
+                        extras.push('Conditional (' + row.form + '): ' + syn.conditional.map((s) => s.replace(/\.$/, '')).join('; '));
                         synAdded++;
                     }
                 }

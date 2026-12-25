@@ -16,14 +16,26 @@ const DIRECT_OFFENSIVE = new Set([
     'Mighty Horn',
     'Impale',
     'Punk Rock',
+    'Amplifier',
     'Tough Claws',
+    'Big Pecks',
     'Strong Jaw',
     'Iron Fist',
     'Mega Launcher',
+    'Power Core',
     'Reckless',
+    'Cloudburst',
     'Sheer Force',
     'Rocky Exterior',
     'Moon Spirit',
+    'Earthbound',
+    'Frozen Soul',
+    'Psychic Mind',
+    'Steelworker',
+    'Transistor',
+    'Water Bubble',
+    'Pressurized Bubble',
+    'All-Out Melee',
 ]);
 
 export function synergy(m, main, passive, registry) {
@@ -69,6 +81,7 @@ export function synergy(m, main, passive, registry) {
         ]) {
             if (has(n) && type === t) notes.push(n + ': \u00d71.5 at or below one-third HP.');
         }
+        if (has('Adaptability')) notes.push('Adaptability: increases STAB from \u00d71.5 to \u00d72 if move matches user typing.');
         if (has('Tinted Lens')) notes.push('Tinted Lens: doubles resisted damage; target typing required.');
         if (has('Abyssal Hunter')) notes.push('Abyssal Hunter: \u00d71.5 damage against Water-type targets; target typing required.');
         if (has('Merciless')) notes.push('Merciless: guaranteed critical hit against poisoned or badly poisoned targets only.');

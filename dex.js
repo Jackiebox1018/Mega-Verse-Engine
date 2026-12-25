@@ -715,66 +715,336 @@ export function classifyMove(m) {
 }
 export function moveConditions(m) { return conditionalInfo(m, clean(m.name)); }
 export function moveInteractions(m, abilityReg = null) {
-    const tags = new Set(m.tags || []), rows = [], damaging = ['physical','special','adaptive'].includes(clean(m.category));
-    const add = (name, role, effect) => rows.push({name, role, effect, definition: resolveAbility(abilityReg,name)?.definition || null});
+    const tags = new Set(m.tags || []), rows = [];
+    const cat = clean(m.category), damaging = ['physical','special','adaptive'].includes(cat), status = cat === 'status';
+    const name = clean(m.name), type = clean(m.type);
+    const seen = new Set();
+    const add = (n, role, effect) => {
+        const k = n + '|' + role;
+        if (seen.has(k)) return;
+        seen.add(k);
+        rows.push({name: n, role, effect, definition: resolveAbility(abilityReg, n)?.definition || null});
+    };
+    const available = (n, role, effect) => { if (resolveAbility(abilityReg, n)) add(n, role, effect); };
     if (tags.has('z-move')) return rows;
     if (tags.has('ohko')) { add('No Guard','Either','Normal OHKO accuracy interaction remains legal; custom classification benefits excluded.'); return rows; }
-    if (damaging && tags.has('slicing')) { add('Sharpness','Attacker','×1.5 damage'); add('Shell Armor','Defender','Consult active registry for slicing mitigation.'); add('Battle Armor','Defender','Audit notes specify slicing mitigation; installed registry differs. Review required.'); }
+
+    const info = moveConditions(m);
+    const fixedDmg = Boolean(info.fixed) || ['sonic boom','dragon rage','seismic toss','night shade','psywave','super fang','natures madness','endeavor','counter','mirror coat','metal burst','bide','final gambit'].includes(name);
+
+    // Tag-based offensive & defensive interactions
+    if (damaging && tags.has('slicing')) {
+        add('Sharpness','Attacker','×1.5 damage');
+        available('Photo-cleave','Attacker','Splits slicing move into two 50%-BP strikes; Sharpness applies normally.');
+        add('Shell Armor','Defender','Critical immunity; halves slicing damage.');
+        add('Battle Armor','Defender','Audit notes specify slicing mitigation; installed registry differs. Review required.');
+    }
     if (damaging && tags.has('horn')) add('Mighty Horn','Attacker','×1.5 damage');
     if (damaging && tags.has('piercing')) add('Impale','Attacker','×1.3 damage');
+    if (damaging && (tags.has('horn') || tags.has('piercing') || tags.has('drilling'))) {
+        available("Hunter's Horn",'Attacker','Never misses and bypasses defensive boosts and damage-reducing abilities.');
+    }
     if (damaging && (tags.has('piercing') || tags.has('drilling'))) add('Piercing Drill','Attacker','Full damage through protection; ignores additional protection effects.');
     else if (damaging && tags.has('contact')) add('Piercing Drill','Attacker','25% damage through protection; additional effects retained.');
-    if (tags.has('sound')) { if (damaging) { add('Punk Rock','Attacker','×1.3 damage'); add('Punk Rock','Defender','Halves sound damage'); } add('Soundproof','Defender','Blocks sound moves from others'); add('Noise Cancel','Defender','Blocks sound moves from others'); }
-    if (damaging && tags.has('contact')) { add('Tough Claws','Attacker','×1.3 damage'); add('Fluffy','Defender','Halves contact damage; Fire modifier separate'); add('Iron Barbs','Defender','Contact retaliation'); add('Rough Skin','Defender','Contact retaliation'); }
-    if (damaging && tags.has('biting')) add('Strong Jaw','Attacker','×1.5 damage');
-    if (damaging && tags.has('punching')) add('Iron Fist','Attacker','×1.2 damage');
-    if (tags.has('pulse') && (damaging || clean(m.name)==='heal pulse')) add('Mega Launcher','Attacker',damaging?'×1.5 damage':'×1.5 recovery');
-    if (tags.has('multihit') && !tags.has('fixed-multihit') && !tags.has('party-dependent-multihit') && clean(m.name) !== 'beat up') add('Skill Link','Attacker','Maximum hits if eligible variable-hit move');
-    const name = clean(m.name), type = clean(m.type), status = clean(m.category) === 'status';
-    const available = (n, role, effect) => { if (resolveAbility(abilityReg,n)) add(n,role,effect); };
-    if (tags.has('ball-bomb')) available('Bulletproof','Defender','Immune to eligible ball and bomb moves.');
-    if (tags.has('wind')) available('Wind Rider','Defender','Immune to wind moves; raises Attack one stage when targeted by an eligible wind move.');
-    if (tags.has('powder')) available('Overcoat','Defender','Blocks powder moves.');
-    if (tags.has('dance')) available('Dancer','Observer','Copies eligible dance moves used by another Pokémon.');
-    if (damaging && (tags.has('recoil') || tags.has('crash-damage'))) available('Reckless','Attacker','×1.2 damage for eligible recoil or crash moves.');
-    if (damaging && tags.has('recoil') && name !== 'struggle') available('Rock Head','Attacker','Prevents ordinary move recoil; not crash damage.');
-    if (tags.has('healing') || tags.has('draining')) available('Triage','Attacker','+3 priority if eligible healing move.');
-    if (damaging && typeof m.power === 'number' && m.power > 0 && m.power <= 60 && !['sonic boom','dragon rage','seismic toss','night shade','psywave','super fang','natures madness','endeavor','counter','mirror coat','metal burst','bide'].includes(name)) available('Technician','Attacker','×1.5 if actual per-hit base power is 60 or less before ability bonuses; variable power requires evaluation.');
-    if (status) available('Prankster','Attacker','+1 priority; opposing Dark targets are immune to eligible boosted moves.');
-    if (status && tags.has('reflectable')) available('Magic Bounce','Defender','Reflects eligible status moves.');
-    if (Number(m.priority)>0) for (const n of ['Dazzling','Queenly Majesty']) available(n,'Defender','Blocks opposing increased-priority moves targeting holder or allies.');
+
+    if (tags.has('sound')) {
+        if (damaging) {
+            add('Punk Rock','Attacker','×1.3 damage');
+            available('Amplifier','Attacker','×1.3 damage');
+            available('Loud Bang','Attacker','First sound move ×1.5 once per battle.');
+            available('Liquid Voice','Attacker','Converts damaging sound move to Water without an extra power boost.');
+            add('Punk Rock','Defender','Halves sound damage');
+        }
+        available('Festivities','Attacker','Sound/dance moves heal self and active allies 1/16 HP once per turn.');
+        add('Soundproof','Defender','Blocks sound moves from others');
+        add('Noise Cancel','Defender','Blocks sound moves from others');
+    }
     if (tags.has('contact')) {
         available('Long Reach','Attacker','Removes contact for the holder’s moves.');
-        if (damaging) available('Poison Touch','Attacker','30% chance to poison an eligible target on contact.');
+        available('Far from the Tree','Attacker','Removes contact for the holder’s moves.');
+        if (damaging) {
+            add('Tough Claws','Attacker','×1.3 damage');
+            available('Big Pecks','Attacker','×1.3 damage for outgoing contact moves.');
+            available('Unseen Fist','Attacker','Contact damage deals 25% through protection.');
+            available('Poison Touch','Attacker','30% chance to poison an eligible target on contact.');
+            available('Lethal Touch','Attacker','30% chance to badly poison an eligible target on contact.');
+            available('Spicy Spray','Attacker','Contact burns the target.');
+            available('Poison Quills','Attacker','30% chance to poison on outgoing contact.');
+            available('Venoblaze Pincers','Attacker','Outgoing contact: 10% burn, 10% poison, 80% none.');
+            available('Abominable Strength','Attacker','Outgoing contact: 15% Hail/Snow, 15% Freeze, 70% none.');
+            available('Lockdown','Attacker','Successful contact prevents target from repeating the same move consecutively.');
+            available('Voracious','Attacker','Contact heals 1/8 HP (1/4 if consuming target Berry).');
+            available('Fists That Defends against Evil','Attacker','After contact, holder takes half damage from opponents.');
+            available('Fists That Destroys evil','Attacker','Contact deals ×2 damage if an ally fainted this or previous turn.');
+            add('Fluffy','Defender','Halves contact damage; Fire modifier separate');
+            available('Aura Guard','Defender','Halves incoming contact damage.');
+            available('Inflatable','Defender','Halves incoming contact damage.');
+            add('Iron Barbs','Defender','Contact retaliation (1/8 max HP per hit)');
+            add('Rough Skin','Defender','Contact retaliation (1/8 max HP per hit)');
+            available('Pressure Membrane','Defender','Contact attacker loses 1/16 max HP once per move.');
+            available('Crispy Cream','Defender','Incoming contact: 15% burn, 15% Frostbite, 70% none.');
+            available('Permafrost','Defender','Incoming contact: 35% Frostbite once per move.');
+            available('Drowsing','Defender','Incoming contact: 30% drowsiness (sleep at end of next turn).');
+            available('Raw Wood','Defender','Incoming contact: 20% Splinters (1/16 HP for 3 turns).');
+            available('Loose Rocks','Defender','Incoming contact sets Stealth Rock once per battle.');
+            available('Poison Quills','Defender','Incoming contact retaliation: 1/8 HP per strike.');
+            available('Gooey','Defender','Incoming contact lowers attacker Speed one stage.');
+            available('Aftermath','Defender','KO by contact deals 1/4 attacker max HP.');
+        }
         for (const n of ['Static','Flame Body','Poison Point','Effect Spore','Cute Charm']) available(n,'Defender','May trigger on eligible incoming contact; see ability definition.');
+    } else if (damaging) {
+        available('Freezing Point','Defender','Incoming non-contact damaging moves have 30% chance to inflict Frostbite.');
+        available('Reprisal Barbs','Defender','Incoming non-contact damaging retaliation: 1/8 attacker max HP once per move.');
     }
+
+    if (damaging && tags.has('biting')) add('Strong Jaw','Attacker','×1.5 damage');
+    if (damaging && tags.has('punching')) add('Iron Fist','Attacker','×1.2 damage');
+    if (tags.has('pulse') && (damaging || name === 'heal pulse')) {
+        add('Mega Launcher','Attacker',damaging?'×1.5 damage':'×1.5 recovery');
+        if (damaging) {
+            available('Power Core','Attacker','×1.3 damage for beam/pulse moves.');
+            available('Dead Eye','Attacker','Arrow, Cannon and Pulse moves never miss.');
+        }
+    }
+    if (damaging && (name.includes('beam') || name.includes('cannon'))) {
+        available('Power Core','Attacker','×1.3 damage for beam/pulse moves.');
+        if (name.includes('cannon') || name === 'snipe shot') available('Dead Eye','Attacker','Arrow, Cannon and Pulse moves never miss.');
+    }
+    if (tags.has('multihit') && !tags.has('fixed-multihit') && !tags.has('party-dependent-multihit') && name !== 'beat up') add('Skill Link','Attacker','Maximum hits if eligible variable-hit move');
+    if (tags.has('ball-bomb')) available('Bulletproof','Defender','Immune to eligible ball and bomb moves.');
+    if (tags.has('wind')) {
+        available('Wind Rider','Defender','Immune to wind moves; raises Attack one stage.');
+        if (name !== 'tailwind') available('Aerodynamics','Defender','Immune to wind moves; +1 Speed.');
+    }
+    if (tags.has('powder')) available('Overcoat','Defender','Blocks powder moves.');
+    if (tags.has('dance')) {
+        available('Dancer','Observer','Copies eligible dance moves used by another Pokémon.');
+        available('Festivities','Attacker','Sound/dance moves heal self and active allies 1/16 HP once per turn.');
+        available('Two Step','Attacker','Manually selected successful dance triggers 50 BP Revelation Dance once per turn.');
+    }
+    if (damaging && (tags.has('recoil') || tags.has('crash-damage'))) {
+        available('Reckless','Attacker','×1.2 damage for eligible recoil or crash moves.');
+        available('Cloudburst','Attacker','×1.2 damage for recoil/self-KO moves.');
+    }
+    if (damaging && tags.has('recoil') && name !== 'struggle') available('Rock Head','Attacker','Prevents ordinary move recoil; not crash damage.');
+    if (['explosion','self destruct','mind blown'].includes(name)) {
+        available('Damp','Either','Prevents explosive self-KO moves.');
+        available('Cloudburst','Attacker','×1.2 damage for recoil/self-KO moves.');
+    }
+    if (tags.has('healing') || tags.has('draining')) available('Triage','Attacker','+3 priority if eligible healing move.');
+    if (tags.has('draining')) available('Liquid Ooze','Defender','Draining moves damage the user instead of healing.');
+    if (damaging && typeof m.power === 'number' && m.power > 0 && m.power <= 60 && !fixedDmg) {
+        available('Technician','Attacker','×1.5 if actual per-hit base power is 60 or less before ability bonuses; variable power requires evaluation.');
+        available('Juggernaut','Defender','Halves incoming direct damage for intrinsic BP ≤60 per strike.');
+    }
+    if (status) {
+        available('Prankster','Attacker','+1 priority; opposing Dark targets are immune to eligible boosted moves.');
+        available('Deliberation','Attacker','Status moves cannot be redirected or restricted.');
+    }
+    if (status && tags.has('reflectable')) available('Magic Bounce','Defender','Reflects eligible status moves.');
+    if (['taunt','encore','torment','disable','heal block','attract'].includes(name)) available('Aroma Veil','Defender','Protects holder and allies from move-restricting effects.');
+    if (Number(m.priority) > 0) for (const n of ['Dazzling','Queenly Majesty','Pretty Princess']) available(n,'Defender','Blocks opposing increased-priority moves targeting holder or allies.');
+
+    // Type-specific offensive & defensive interactions
+    if (damaging) {
+        if (['rock','ground','steel'].includes(type)) available('Sand Force','Attacker','×1.3 damage for Rock, Ground and Steel moves in sandstorm.');
+        if (type === 'rock') {
+            available('Rocky Exterior','Attacker','×1.5 damage for Rock moves.');
+            available('Heart in the Stars','Attacker','×1.2 damage for Fairy/Rock moves during Gravity.');
+            available('Crust Coat','Defender','Halves incoming Rock damage.');
+            available('Mountaineer','Defender','Immune to Rock attacks.');
+            available('Furnace','Defender','Surviving opposing Rock hit grants +2 Speed once per switch-in.');
+        }
+        if (type === 'ground') {
+            available('Earthbound','Attacker','×1.2 damage for Ground moves.');
+            if (cat === 'physical') available('One for All','Attacker','Physical Ground damaging moves become special.');
+            available('Levitate','Defender','Immune to Ground moves while ungrounded (Thousand Arrows/grounding bypass).');
+            available('Eelevate','Defender','Immune to Ground moves while ungrounded.');
+            available('Earth Eater','Defender','Absorbs Ground moves and heals 1/4 max HP.');
+            available('Liquid Armor','Defender','Halves incoming Ground damage.');
+            available('Lift-off','Defender','In Electric Terrain, avoids incoming Ground move once per turn.');
+        }
+        if (type === 'steel') available('Steelworker','Attacker','×1.5 damage for Steel moves.');
+        if (type === 'water') {
+            available('Water Bubble','Attacker','×2 damage for Water moves.');
+            available('Pressurized Bubble','Attacker','×2 damage for Water moves.');
+            available('Evaporate','Attacker','Water damaging moves become Fire ×1.2.');
+            available('Catastrophe','Attacker','Ignores adverse weather reduction and deals ×1.2 in adverse weather only.');
+            available('Water Absorb','Defender','Absorbs Water moves and heals 1/4 max HP.');
+            available('Dry Skin','Defender','Absorbs Water moves and heals 1/4 max HP.');
+            available('Storm Drain','Defender','Draws in and absorbs Water moves (+1 SpA).');
+            available('Water Compaction','Defender','Halves incoming Water damage and raises Defense +2.');
+            available('Molten Armor','Defender','Halves incoming Water damage.');
+            available('Boiling Temperature','Defender','Raises Speed +6 after a damaging Fire or Water hit.');
+        }
+        if (type === 'fire') {
+            available('Fire Mane','Attacker','×1.5 relevant offensive stat for Fire moves.');
+            available('Flaming Sun','Attacker','Grants Fire STAB.');
+            available('Molten Down','Attacker','Fire hits Rock super effectively instead of resisted.');
+            available('Catastrophe','Attacker','Ignores adverse weather reduction and deals ×1.2 in adverse weather only.');
+            available('Flash Fire','Either','Absorbs Fire moves; boosts own Fire damage ×1.5 while active.');
+            available('Thick Fat','Defender','Halves incoming Fire and Ice damage.');
+            available('Heatproof','Defender','Halves incoming Fire damage.');
+            available('Water Bubble','Defender','Halves incoming Fire damage.');
+            available('Pressurized Bubble','Defender','Halves incoming Fire damage.');
+            available('Dry Skin','Defender','Takes ×1.25 incoming Fire damage.');
+            available('Fluffy','Defender','Doubles incoming Fire damage.');
+            available('Boiling Temperature','Defender','Raises Speed +6 after a damaging Fire or Water hit.');
+        }
+        if (type === 'electric') {
+            available('Transistor','Attacker','×1.3 damage for Electric moves.');
+            available('Amped','Attacker','×1.3 Electric damage below one-third HP.');
+            available('Thunderous Bond','Attacker','×1.2 Electric damage during Electric Terrain.');
+            available('Overcharge','Attacker','Electric hits Electric super effectively; can paralyze Electric targets.');
+            available('Virus','Attacker','Splits paralysis chance with bad poison (or 10% bad poison if none).');
+            available('Volt Absorb','Defender','Absorbs Electric moves and heals 1/4 max HP.');
+            available('Lightning Rod','Defender','Draws in and absorbs Electric moves (+1 SpA).');
+            available('Motor Drive','Defender','Absorbs Electric moves (+1 Speed).');
+            available('Limber','Defender','Halves incoming Electric damage.');
+        }
+        if (type === 'grass') {
+            available('Green Thumb','Attacker','Grants Grass STAB ×1.5.');
+            available('Venerated Sloth','Attacker','Personal Grassy Terrain: Grass moves ×1.3.');
+            available('Sap Sipper','Defender','Absorbs Grass moves (+1 Attack).');
+        }
+        if (type === 'ice') {
+            available('Frozen Soul','Attacker','×1.3 damage for Ice moves.');
+            available('Cryomancy','Attacker','×1.3 Ice damage at or below one-third HP.');
+            available('Thick Fat','Defender','Halves incoming Fire and Ice damage.');
+        }
+        if (type === 'dark') {
+            available('Moon Spirit','Attacker','×1.3 damage for Dark moves.');
+            available('Chilled Moon','Attacker','Grants Dark STAB.');
+            available('Dark Aura','Either','Boosts all active Pokémon’s Dark moves by ×4/3.');
+            available('Justified','Defender','Raises Attack +1 when hit by a damaging Dark move.');
+            available('Rattled','Defender','Raises Speed +1 on damaging Bug/Ghost/Dark hit.');
+            available('Heavy Metal','Defender','Halves incoming Ghost and Dark damage.');
+            available('Light Metal','Defender','Doubles incoming Ghost and Dark damage.');
+        }
+        if (type === 'ghost') {
+            available('Ghostlight','Attacker','20% paralysis chance on damaging Ghost moves, once per move.');
+            available('Rattled','Defender','Raises Speed +1 on damaging Bug/Ghost/Dark hit.');
+            available('Heavy Metal','Defender','Halves incoming Ghost and Dark damage.');
+            available('Light Metal','Defender','Doubles incoming Ghost and Dark damage.');
+        }
+        if (type === 'bug') {
+            available('Dragonfly','Attacker','Bug damaging moves become Dragon ×1.2.');
+            available('Rattled','Defender','Raises Speed +1 on damaging Bug/Ghost/Dark hit.');
+        }
+        if (type === 'fairy') {
+            available('Lunar Affinity','Attacker','Grants Fairy STAB and ×1.2 Fairy damage.');
+            available('Lunar Hope','Attacker','×1.5 Fairy damage at or below one-third HP.');
+            available('Heart in the Stars','Attacker','×1.2 damage for Fairy/Rock moves during Gravity.');
+            available('Scrap Taker','Attacker','Fairy hits Steel super effectively instead of resisted.');
+            available('Dragonfruit','Attacker','Fairy damaging moves become Dragon ×1.2.');
+            available('Transmogrify','Attacker','Fairy damaging moves become Dragon (no bonus).');
+            available('Fairy Aura','Either','Boosts all active Pokémon’s Fairy moves by ×4/3.');
+            available('Soothing Presence','Defender','Absorbs Fairy attacks and heals 1/4 max HP.');
+        }
+        if (type === 'psychic') {
+            available('Psychic Mind','Attacker','×1.25 damage for Psychic moves.');
+            available('Brain Freeze','Attacker','Psychic damage uses Ice effectiveness.');
+        }
+        if (type === 'poison') {
+            available('Draconian Blood','Attacker','Poison damaging moves become Dragon without bonus.');
+            available('Poison Absorb','Defender','Nullifies Poison attacks and heals 1/4 max HP.');
+        }
+        if (type === 'normal') {
+            available('Fighting Spirit','Attacker','Normal damaging moves become Fighting with no power bonus.');
+            available('Pyromaniac','Attacker','Normal damaging moves become Fire ×1.3.');
+            available('Scrappy','Attacker','Normal and Fighting moves can hit Ghost targets.');
+        }
+        if (type === 'fighting') {
+            available('Scrappy','Attacker','Normal and Fighting moves can hit Ghost targets.');
+        }
+        if (type === 'flying') {
+            available('Gale Wings','Attacker','+1 priority for Flying moves at full HP.');
+            available('Slipstream','Attacker','+1 priority for Flying moves under own Tailwind.');
+        }
+    } else if (type === 'flying') {
+        available('Slipstream','Attacker','+1 priority for Flying moves under own Tailwind.');
+    }
+    if (type === 'poison' && status) available('Corrosion','Attacker','Can poison Steel and Poison targets.');
+
+    // General offensive / category / stat / utility interactions
+    if (damaging && !fixedDmg) {
+        available('All-Out Melee','Attacker','×1.3 damage on all damaging moves; costs 10% max HP.');
+        available('Courageous','Attacker','First use of each damaging move slot per battle ×1.3.');
+        available('Analytic','Attacker','×1.3 damage when acting last or against a switching target.');
+        available('Speed Force','Attacker','×1.2 damage if acting before target.');
+        available('Stall','Attacker','×1.3 damage when acting last after another Pokémon moved.');
+        available('Stakeout','Attacker','×2 damage against a target that switched in this turn.');
+        available('Neuroforce','Attacker','×1.25 damage on super-effective hits.');
+        available('Fatal Precision','Attacker','Super-effective damaging moves never miss and deal ×1.2.');
+        available('Ancestral Flame','Attacker','Allied faint primes next damaging move for ×1.5.');
+        available('Dragonslayer','Attacker','Treats Dragon defensive typing as ×2 weakness.');
+        available('Exploit Weakness','Attacker','Against statused target, uses lower of Def/SpD.');
+        available('Minion Control','Attacker','Single-target damaging moves strike a second time at 25% damage.');
+        available('Multi-Headed','Attacker','Single-target damaging moves strike a second time at 25% damage.');
+        available('Parental Bond','Attacker','Eligible single-target moves hit a second time at 25% damage.');
+        available('Nature\'s Leech','Attacker','Heals 1/6 of actual damage dealt.');
+        available('Venerated Wrath','Attacker','Nonvolatile status boosts higher offensive stat ×1.5.');
+        available('Super Luck','Attacker','Raises critical-hit ratio by +1 stage.');
+        available('Ambush','Attacker','First successful damaging attack is a guaranteed crit once per battle.');
+        available('Predator','Attacker','Ignores evasion; +20% crit rate against targets below half HP.');
+        available('Infiltrator','Attacker','Bypasses opposing Substitute and screens.');
+        available('Mold Breaker','Attacker','Ignores eligible opposing defensive abilities and passives.');
+        available('Unaware','Either','Ignores opposing stat stages during damage calculation.');
+        available('Hardcore Rock','Attacker','Damaging hits: 15% poison, 15% paralysis, 70% none.');
+        available('Electromagnetic Pinball','Attacker','Damaging moves gain +20% flinch chance; flinch resets positive stages.');
+        available('Filter','Defender','Reduces incoming super-effective damage by 25%.');
+        available('Solid Rock','Defender','Reduces incoming super-effective damage by 25%.');
+        available('Prism Armor','Defender','Reduces incoming super-effective damage by 25%.');
+        available('Overstuffed','Defender','Reduces incoming super-effective damage by 25%.');
+        available('Multiscale','Defender','Halves incoming damage at full HP.');
+        available('Shadow Shield','Defender','Halves incoming damage at full HP.');
+        available('Phantom','Defender','First direct hit after switch-in deals 15% less damage.');
+        available('Exposed Core','Defender','Takes ×1.25 direct incoming damage.');
+        if (cat === 'physical') {
+            available('Huge Power','Attacker','Doubles Attack.');
+            available('Pure Power','Attacker','Doubles Attack.');
+            available('Hustle','Attacker','Attack ×1.5; physical move accuracy ×0.8.');
+            available('Guts','Attacker','Attack ×1.5 while statused; ignores burn Attack penalty.');
+            available('Toxic Boost','Attacker','Physical damage ×2 while poisoned.');
+            available('Relentless','Attacker','+1 priority on physical damaging moves.');
+            available('Magical Fists','Attacker','Ordinary physical moves use SpA against Defense.');
+            if (!['body press','foul play'].includes(name)) available('Spirit Bulwark','Attacker','Uses floor(0.75 × unmodified SpD) instead of Attack for ordinary physical moves.');
+            available('Fur Coat','Defender','Doubles Defense against physical moves.');
+            available('Petroleum Jelly','Defender','Doubles incoming physical damage.');
+        }
+        if (cat === 'special') {
+            available('Solar Power','Attacker','SpA ×1.5 in sunlight (1/8 HP recoil per turn).');
+            available('Flare Boost','Attacker','Special damage ×1.5 while burned.');
+            available('Determination','Attacker','SpA ×1.5 while statused; ignores Frostbite penalty.');
+            available('Bustle','Attacker','SpA ×1.5; special move accuracy ×0.8.');
+            available('Ricochet','Attacker','Missed special move has 50% chance to rebound for half max roll.');
+            available('Ice Scales','Defender','Halves incoming special damage.');
+            available('Guardian Coat','Defender','Halves incoming special damage.');
+            available('Petroleum Jelly','Defender','Halves incoming special damage.');
+            available('Rainbow Scales','Defender','Incoming special damage ×0.7.');
+        }
+    }
+    if (tags.has('self-stat-reduction') || tags.has('self-stat-changes') || ['close combat','superpower','v create','hammer arm','dragon ascent','overheat','leaf storm','draco meteor','psycho boost','fleur cannon','clanging scales','ice hammer'].includes(name)) {
+        available('Tactical Retreat','Attacker','Triggers switching when own moves reduce own stats.');
+        available('Contrary','Attacker','Reverses self stat-stage reductions into boosts.');
+    }
+
     const eligible = ['blue moon','smite','floaty fall','splishy splash','buzzy buzz','sizzly slide'];
     const excluded = ['meteor crash','royal stinger','yggdrasil force','boiling fangs','transmute','feeding frenzy','hearth bloom','pitaya lancer','toxic needles','bravado','petal slash'];
     if (damaging && eligible.includes(name) && !excluded.includes(name)) available('Sheer Force','Attacker','×1.3 damage; removes eligible secondary effects (approved move ruling).');
-    const info = moveConditions(m);
     if (damaging && info.secondary) {
         const [chance, effect, target] = info.secondary;
         if (!excluded.includes(name) && !eligible.includes(name)) available('Sheer Force','Attacker','×1.3 damage; removes eligible secondary effects.');
         available('Serene Grace','Attacker',`${effect}: ${chance}% → ${Math.min(100,chance*2)}% (if eligible).`);
+        available('Bad Luck','Attacker',`${effect}: ${chance}% → ${Math.max(chance, Math.min(50, chance + 10))}% (+10pp capped at 50%).`);
+        if (effect.includes('poison')) available('Neurotoxin','Attacker','Converts poison secondary into paralysis at the same chance.');
         if (target !== 'self') available('Shield Dust','Defender','Prevents the incoming secondary effect: '+effect+'.');
     }
     if (info.variable && !rows.some(r=>r.name==='Technician') && !['hex','venoshock','facade'].includes(name)) available('Technician','Attacker','Conditional: ×1.5 only if evaluated base power is 60 or less.');
-    if (damaging && type === 'rock') available('Rocky Exterior','Attacker','×1.5 damage for Rock moves.');
-    if (damaging && type === 'dark') available('Moon Spirit','Attacker','×1.3 damage for Dark moves.');
-    if (damaging && type === 'ghost') available('Ghostlight','Attacker','20% paralysis chance on damaging Ghost moves, once per move.');
-    if (damaging && type === 'fire') available('Molten Down','Attacker','Fire hits Rock super effectively instead of resisted.');
-    if (damaging && type === 'fairy') available('Scrap Taker','Attacker','Fairy hits Steel super effectively instead of resisted.');
-    if (damaging && (type === 'fire' || type === 'water')) available('Catastrophe','Attacker','Ignores adverse weather reduction and deals ×1.2 in adverse weather only.');
-    if (type === 'normal') available('Fighting Spirit','Attacker','Normal moves become Fighting with no additional power multiplier.');
-    if (clean(m.category) === 'physical' && !['body press','foul play'].includes(name) && !info.fixed) available('Spirit Bulwark','Attacker','Uses floor(0.75 × unmodified SpD) instead of Attack for ordinary physical moves.');
-    if (tags.has('self-stat-reduction') || tags.has('self-stat-changes') || ['close combat','superpower','v create','hammer arm','dragon ascent','overheat','leaf storm','draco meteor','psycho boost','fleur cannon','clanging scales','ice hammer'].includes(name)) available('Tactical Retreat','Attacker','Triggers switching when own moves reduce own stats.');
-    if (damaging && tags.has('contact')) {
-        available('Pressure Membrane','Defender','Contact attacker loses 1/16 max HP once per contact move, not per hit.');
-        available('Crispy Cream','Defender','Contact attacker has 15% burn or 15% frostbite chance; one roll per move.');
-    }
-    if (Number(m.accuracy)>0 && !tags.has('accuracy-bypass')) {
+    if (Number(m.accuracy) > 0 && !tags.has('accuracy-bypass')) {
         available('No Guard','Either','Bypasses normal accuracy checks; other immunities and restrictions remain.');
-        if (Number(m.accuracy)<100) available('Compound Eyes','Attacker',`Base accuracy ${m.accuracy}% → ${Math.min(100,Math.round(m.accuracy*130)/100)}% before other modifiers.`);
+        available('Echolocate','Attacker','Ignores evasion, accuracy drops and external accuracy modifiers.');
+        if (Number(m.accuracy) < 100) available('Compound Eyes','Attacker',`Base accuracy ${m.accuracy}% → ${Math.min(100,Math.round(m.accuracy*130)/100)}% before other modifiers.`);
     }
     return rows;
 }
@@ -821,7 +1091,7 @@ export function findMoves(reg, cached, input, filter = 'All') {
 }
 
 export function moveLine(m) {
-    const bp = m.power ? m.power + ' BP' : m.category === 'Status' ? 'Status' : '\u2014 BP';
+    const bp = m.power ? m.power + ' BP' : clean(m.category) === 'status' ? '' : '\u2014 BP';
     const acc = m.accuracy ? m.accuracy + '%' : '\u2014';
     const prio = m.priority ? (m.priority > 0 ? '+' + m.priority : m.priority) + ' prio' : '';
     const tags = m.tags?.length ? '[' + m.tags.join(', ') + ']' : '';
