@@ -1,4 +1,4 @@
-import { clean, resolved, resolveAbility, mergeMoves, moveLine, moveConditions } from './dex.js';
+import { clean, resolved, resolveAbility, mergeMoves, moveLine, moveConditions, additiveOffense } from './dex.js';
 import { evaluateContextSynergy } from './synergy.js';
 import { resolveRedux } from './learnsets.js';
 
@@ -30,8 +30,69 @@ const AMBIGUOUS_SINGLE_WORD_MOVES = new Set(
     ).split(' '),
 );
 
+// Single-word abilities/passives that overlap with ordinary English prose require a mechanics cue.
+const AMBIGUOUS_SINGLE_WORD_ABILITIES = new Set(
+    (
+        'adaptability aftermath amplifier analytic anticipation battery blaze catastrophe competitive contrary ' +
+        'corrosion courageous damp dancer dazzling defeatist defiant deliberation determination download drizzle ' +
+        'drought filter fluffy forecast forewarn frisk furnace gluttony gooey guts harvest healer heatproof ' +
+        'hospitality hustle hydration illuminate illusion immunity imposter infiltrator inflatable insomnia ' +
+        'intimidate juggernaut justified klutz levitate limber lockdown magician merciless minus moody moxie ' +
+        'oblivious overcoat overgrow phantom pickpocket pickup plus prankster predator pressure receiver ' +
+        'reckless regenerator relentless ricochet rivalry scare schooling scrappy sharpness simple sniper ' +
+        'soundproof stall stamina static steadfast stench sturdy swarm symbiosis synchronize technician ' +
+        'telepathy torrent trace triage unaware unburden unnerve virus voracious warmonger'
+    ).split(' '),
+);
+
 const BATTLE_CUE_RE =
     /(?:^| )(?:used|uses|use|using|launched|launches|launch|launching|fired|fires|fire|firing|cast|casts|casting|struck with|strikes with|strike with|attacked with|attacks with|attack with|hit with|hits with|hit by|blocked with|blocks with|block with|dodged|dodges|dodge|unleashed|unleashes|unleash|unleashing|commanded|commands|command|ordered|orders|order|tried|tries|try|trying|went for|goes for|go for|followed up with|follows up with|follow up with|triggered|triggers|trigger|activated|activates|activate|move) ([a-z0-9]+)(?: |$)/g;
+
+const ABILITY_BEFORE_CUE_RE =
+    /(?:^| )(?:ability|abilities|passive|passives|trait|what does|what is|how does|how do|does|stack|stacks|stacking|combine|combines|combining|synergy with|proc|procs|procced|trigger|triggers|triggered|activated|activates|activate|ignored by|bypasses|bypassed by|plus) ([a-z0-9]+)(?: |$)/g;
+
+const ABILITY_AFTER_CUE_RE =
+    /(?:^| )([a-z0-9]+) (?:ability|passive|trait|do|does|work|works|stack|stacks|stacking|combine|combines|boost|boosts|multiplier|multipliers|bonus|bonuses|proc|procs|trigger|triggers|halve|halves|reduce|reduces|block|blocks|ignore|ignores|prevent|prevents|plus|vs|versus)(?: |$)/g;
+
+// Rule 6 direct offensive ability multipliers for hypothetical standalone combo previews.
+const RULE6_OFFENSIVE_POOL = new Map([
+    ['sharpness', 1.5],
+    ['strong jaw', 1.5],
+    ['mega launcher', 1.5],
+    ['mighty horn', 1.5],
+    ['rocky exterior', 1.5],
+    ['steelworker', 1.5],
+    ['technician', 1.5],
+    ['tough claws', 1.3],
+    ['big pecks', 1.3],
+    ['sheer force', 1.3],
+    ['punk rock', 1.3],
+    ['amplifier', 1.3],
+    ['impale', 1.3],
+    ['power core', 1.3],
+    ['analytic', 1.3],
+    ['stall', 1.3],
+    ['transistor', 1.3],
+    ['frozen soul', 1.3],
+    ['moon spirit', 1.3],
+    ['all out melee', 1.3],
+    ['sand force', 1.3],
+    ['courageous', 1.3],
+    ['psychic mind', 1.25],
+    ['neuroforce', 1.25],
+    ['iron fist', 1.2],
+    ['reckless', 1.2],
+    ['cloudburst', 1.2],
+    ['earthbound', 1.2],
+    ['fatal precision', 1.2],
+    ['speed force', 1.2],
+    ['catastrophe', 1.2],
+    ['thunderous bond', 1.2],
+    ['heart in the stars', 1.2],
+    ['lunar affinity', 1.2],
+    ['water bubble', 2.0],
+    ['pressurized bubble', 2.0],
+]);
 
 const nameOf = (x) => clean(x);
 const ready = (r) =>
@@ -101,11 +162,20 @@ function rowAbilityNames(r) {
 
 function injectableAbility(a) {
     if (!a || !a.definition) return false;
-    // Skip standard Gen VII baseline definitions to conserve tokens; baseline interactions still surface on moves.
+    // Skip standard Gen VII baseline definitions on Pokémon profiles to conserve tokens; baseline interactions still surface on moves.
     if (a.classification === 'official-baseline' || a.classification === 'retired-migration-only') return false;
     const st = String(a.implementation_status || '');
     if (st.includes('deferred') || st === 'retired') return false;
     return !/[<>{}|\x00-\x1f]/.test(a.definition);
+}
+
+function standaloneAbilityDef(a) {
+    if (!a || a.classification === 'retired-migration-only') return '';
+    const st = String(a.implementation_status || '');
+    if (st.includes('deferred') || st === 'retired') return '';
+    const def = a.definition || (a.classification === 'official-baseline' ? 'Standard Generation VII ability effect.' : '');
+    if (!def || /[<>{}|\x00-\x1f]/.test(def)) return '';
+    return def;
 }
 
 function findMoveMentionPos(moveName, rawText, cleanedPadded, cuedWords) {
@@ -122,6 +192,37 @@ function findMoveMentionPos(moveName, rawText, cleanedPadded, cuedWords) {
         return callout.test(rawText) ? pos : -1;
     }
     return pos;
+}
+
+function findAbilityMentionPos(abilityName, rawText, cleanedPadded, cuedAbilityWords) {
+    const key = clean(abilityName);
+    if (!key) return -1;
+    const needle = ' ' + key + ' ';
+    const pos = cleanedPadded.lastIndexOf(needle);
+    if (pos < 0) return -1;
+    const singleWord = !key.includes(' ');
+    if (singleWord && (AMBIGUOUS_SINGLE_WORD_ABILITIES.has(key) || key.length <= 4)) {
+        if (cuedAbilityWords.has(key)) return cuedAbilityWords.get(key);
+        const escaped = abilityName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const callout = new RegExp(
+            '(?:["\u201c\u201d\'\u2018\u2019]' + escaped + '["\u201c\u201d\'\u2018\u2019]|\\b' + escaped + '[!?]|\\b' + escaped + '\\s*\\+|\\+\\s*' + escaped + '\\b)',
+            'i',
+        );
+        return callout.test(rawText) ? pos : -1;
+    }
+    return pos;
+}
+
+function collectAbilityCues(cleanedPadded) {
+    const cued = new Map();
+    for (const re of [ABILITY_BEFORE_CUE_RE, ABILITY_AFTER_CUE_RE]) {
+        re.lastIndex = 0;
+        let match;
+        while ((match = re.exec(cleanedPadded))) {
+            cued.set(match[1], match.index);
+        }
+    }
+    return cued;
 }
 
 function reduxRestrictionWarning(row, moveName) {
@@ -252,6 +353,12 @@ export function build(pack, chat, prefs, maxContext = 0, abilityReg = null, move
         }
         for (const m of recent) for (const n of mentions(idx, m.mes)) candidates.add(n);
     }
+
+    const chronological = [...recent].reverse();
+    const rawText = chronological.map((x) => x.mes).join(' ').slice(-12000);
+    const cleanedPadded = rawText ? ' ' + clean(rawText) + ' ' : '';
+
+    // 1. Pokémon profiles (pins first, up to 4 total).
     const includedRows = [];
     for (const name of candidates) {
         const row = idx.names.get(name);
@@ -273,28 +380,104 @@ export function build(pack, chat, prefs, maxContext = 0, abilityReg = null, move
             }
         if (!included) result.skipped.push(name);
     }
+
+    // 2. Abilities linked to included Pokémon (custom/modified only, deduplicated).
+    const seenAb = new Set();
     if (abilityReg && includedRows.length) {
-        const seenAb = new Set();
         for (const row of includedRows) {
             for (const abName of rowAbilityNames(row)) {
                 const entry = resolveAbility(abilityReg, abName);
                 if (!injectableAbility(entry) || seenAb.has(entry.name)) continue;
                 seenAb.add(entry.name);
                 const abLine = 'Ability \u00b7 ' + entry.name + ': ' + trimText(entry.definition, 260);
-                const proposal = result.text + '\n' + abLine;
+                const proposal = (result.text || header) + '\n' + abLine;
                 const size = tokens(proposal);
-                if (size > budget) continue;
+                if (size > budget) {
+                    result.skipped.push(entry.name);
+                    continue;
+                }
                 result.text = proposal;
                 result.size = size;
                 result.abilities.push(entry.name);
             }
         }
     }
-    if (prefs.depth && (moveReg || cachedMoves.length)) {
-        // Order recent chronologically so lastIndexOf reflects the most recent mention.
-        const chronological = [...recent].reverse();
-        const rawText = chronological.map((x) => x.mes).join(' ').slice(-12000);
-        const cleanedPadded = ' ' + clean(rawText) + ' ';
+
+    // 3. Standalone ability / passive mentions in recent chat (independent of Pokémon).
+    const standaloneMatched = [];
+    if (prefs.depth && abilityReg?.abilities?.length && cleanedPadded) {
+        const cuedAbilityWords = collectAbilityCues(cleanedPadded);
+        const matchedAbilities = [];
+        for (const a of abilityReg.abilities) {
+            const def = standaloneAbilityDef(a);
+            if (!def) continue;
+            const pos = findAbilityMentionPos(a.name, rawText, cleanedPadded, cuedAbilityWords);
+            if (pos < 0) continue;
+            const isOverride = a.classification === 'mega-verse-original' || a.classification === 'official-modified';
+            matchedAbilities.push({ a, def, pos, isOverride });
+        }
+        // Also check migration aliases if an older ability name was mentioned.
+        for (const [oldName, newName] of Object.entries(abilityReg.migration_aliases || {})) {
+            const pos = findAbilityMentionPos(oldName, rawText, cleanedPadded, cuedAbilityWords);
+            if (pos < 0) continue;
+            const target = resolveAbility(abilityReg, newName);
+            const def = standaloneAbilityDef(target);
+            if (!target || !def || matchedAbilities.some((x) => x.a.name === target.name)) continue;
+            const isOverride =
+                target.classification === 'mega-verse-original' || target.classification === 'official-modified';
+            matchedAbilities.push({ a: target, def, pos, isOverride });
+        }
+        matchedAbilities.sort((x, y) => Number(y.isOverride) - Number(x.isOverride) || y.pos - x.pos);
+
+        let standaloneCount = 0;
+        for (const { a, def } of matchedAbilities) {
+            standaloneMatched.push(a);
+            if (seenAb.has(a.name)) continue;
+            if (standaloneCount >= 4) break;
+            seenAb.add(a.name);
+            const abLine = 'Ability \u00b7 ' + a.name + ': ' + trimText(def, 260);
+            const proposal = (result.text || header) + '\n' + abLine;
+            const size = tokens(proposal);
+            if (size > budget) {
+                result.skipped.push(a.name);
+                continue;
+            }
+            result.text = proposal;
+            result.size = size;
+            result.abilities.push(a.name);
+            standaloneCount++;
+        }
+
+        // Hypothetical Rule 6 offensive combo preview when 2+ eligible offensive abilities are discussed together.
+        const comboEntries = [];
+        const comboSeen = new Set();
+        for (const a of standaloneMatched) {
+            const key = clean(a.name);
+            if (comboSeen.has(key) || !RULE6_OFFENSIVE_POOL.has(key)) continue;
+            comboSeen.add(key);
+            comboEntries.push({ name: a.name, value: RULE6_OFFENSIVE_POOL.get(key) });
+        }
+        if (comboEntries.length >= 2) {
+            const mult = additiveOffense(comboEntries.map((x) => x.value));
+            const parts = comboEntries.map((x) => x.name + ' (\u00d7' + x.value + ')').join(' + ');
+            const comboLine =
+                'Rule 6 combo preview (conditional): ' +
+                parts +
+                ' = \u00d7' +
+                mult.toFixed(2) +
+                ' additive (when all conditions apply; STAB, type effectiveness, items, and crits separate).';
+            const proposal = (result.text || header) + '\n' + comboLine;
+            const size = tokens(proposal);
+            if (size <= budget) {
+                result.text = proposal;
+                result.size = size;
+                result.synergies++;
+            }
+        }
+    }
+
+    // 4. Moves mentioned in recent chat (prioritizing campaign overrides and recency).
+    if (prefs.depth && (moveReg || cachedMoves.length) && cleanedPadded) {
         const cuedWords = new Map();
         BATTLE_CUE_RE.lastIndex = 0;
         let match;
@@ -329,11 +512,21 @@ export function build(pack, chat, prefs, maxContext = 0, abilityReg = null, move
                 if (abilityReg) {
                     const syn = evaluateContextSynergy(m, row, abilityReg);
                     if (syn.confirmed.length) {
-                        extras.push('Confirmed (' + row.form + '): ' + syn.confirmed.map((s) => s.replace(/\.$/, '')).join('; '));
+                        extras.push(
+                            'Confirmed (' +
+                                row.form +
+                                '): ' +
+                                syn.confirmed.map((s) => s.replace(/\.$/, '')).join('; '),
+                        );
                         synAdded++;
                     }
                     if (syn.conditional.length) {
-                        extras.push('Conditional (' + row.form + '): ' + syn.conditional.map((s) => s.replace(/\.$/, '')).join('; '));
+                        extras.push(
+                            'Conditional (' +
+                                row.form +
+                                '): ' +
+                                syn.conditional.map((s) => s.replace(/\.$/, '')).join('; '),
+                        );
                         synAdded++;
                     }
                 }
@@ -345,10 +538,14 @@ export function build(pack, chat, prefs, maxContext = 0, abilityReg = null, move
             const warnOnly = extras.filter((e) => e.startsWith('Learnset note'));
             const warnLine = warnOnly.length ? baseMoveLine + ' \u00b7 ' + warnOnly.join(' | ') : '';
             const candidatesToTry = [
-                { text: fullLine, syn: synAdded + (cond.fixed || cond.variable || cond.field || cond.secondary ? 1 : 0) },
+                {
+                    text: fullLine,
+                    syn: synAdded + (cond.fixed || cond.variable || cond.field || cond.secondary ? 1 : 0),
+                },
                 ...(warnLine && warnLine !== fullLine ? [{ text: warnLine, syn: 0 }] : []),
                 { text: baseMoveLine, syn: 0 },
             ];
+            let placed = false;
             for (const attempt of candidatesToTry) {
                 if (attempt.text.length > 1100 || /[<>{}|\x00-\x1f]/.test(attempt.text)) continue;
                 const proposal = (result.text || header) + '\n' + attempt.text;
@@ -358,8 +555,10 @@ export function build(pack, chat, prefs, maxContext = 0, abilityReg = null, move
                 result.size = size;
                 result.moves.push(m.name);
                 result.synergies += attempt.syn;
+                placed = true;
                 break;
             }
+            if (!placed) result.skipped.push(m.name);
         }
     }
     return result;
