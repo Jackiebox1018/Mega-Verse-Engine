@@ -94,6 +94,23 @@ const RULE6_OFFENSIVE_POOL = new Map([
     ['pressurized bubble', 2.0],
 ]);
 
+
+// Custom field conditions auto-linked when mentioned directly or referenced by active abilities/moves.
+const CUSTOM_FIELD_RULES = [
+    {
+        name: 'Eerie Fog',
+        triggers: ['eerie fog', 'ethereal rush', 'fog machine', 'low visibility'],
+        line:
+            'Field · Eerie Fog (Ghost Weather, 5 turns): End of turn, active non-Ghost Pokémon lose 1 stage from each positive stat stage (stops at 0; neutral/negative unchanged). Ghost immune; bypasses stat-drop prevention; does not trigger Contrary/Defiant/Competitive. Cloud Nine/Air Lock suppress. No Ghost boost, accuracy drop, or residual damage; replaces weather, coexists with terrain.',
+    },
+    {
+        name: 'Toxic Terrain',
+        triggers: ['toxic terrain', 'toxic surge', 'toxic barrier', 'toxic shell'],
+        line:
+            'Field · Toxic Terrain (Poison Terrain, 5 turns / 8 Terrain Extender): Grounded Pokémon get 50% ordinary HP recovery (both sides incl. Poison/Steel; Regenerator & Pain Split exempt). Grounded attackers gain ×1.3 Poison damaging moves (separate from Rule 6). No auto-poison, residual damage, or immunity bypass; replaces terrain, coexists with weather.',
+    },
+];
+
 const nameOf = (x) => clean(x);
 const ready = (r) =>
     !(
@@ -559,6 +576,25 @@ export function build(pack, chat, prefs, maxContext = 0, abilityReg = null, move
                 break;
             }
             if (!placed) result.skipped.push(m.name);
+        }
+    }
+
+    // 5. Custom field condition definitions (Eerie Fog, Toxic Terrain) auto-linked from chat or injected profiles/abilities/moves.
+    if (prefs.depth && (cleanedPadded || result.text)) {
+        const scanText = (cleanedPadded || ' ') + ' ' + clean(result.text) + ' ';
+        const injectedMovesLower = new Set(result.moves.map(clean));
+        for (const field of CUSTOM_FIELD_RULES) {
+            if (injectedMovesLower.has(clean(field.name))) continue;
+            if (!field.triggers.some((t) => scanText.includes(' ' + t + ' '))) continue;
+            const proposal = (result.text || header) + '\n' + field.line;
+            const size = tokens(proposal);
+            if (size > budget) {
+                result.skipped.push(field.name);
+                continue;
+            }
+            result.text = proposal;
+            result.size = size;
+            result.synergies++;
         }
     }
     return result;
