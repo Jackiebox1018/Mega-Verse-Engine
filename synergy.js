@@ -144,7 +144,7 @@ export function splitRowAbilities(row) {
 
 export function evaluateContextSynergy(m, row, registry) {
     const { confirmed, candidates } = splitRowAbilities(row);
-    const allRows = moveInteractions(m, registry).filter((r) => r.name !== 'Battle Armor');
+    const allRows = moveInteractions(m, registry);
     const confSet = new Set(confirmed.map(clean));
     const candSet = new Set(candidates.map(clean));
 

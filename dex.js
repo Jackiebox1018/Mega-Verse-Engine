@@ -737,7 +737,7 @@ export function moveInteractions(m, abilityReg = null) {
         add('Sharpness','Attacker','×1.5 damage');
         available('Photo-cleave','Attacker','Splits slicing move into two 50%-BP strikes; Sharpness applies normally.');
         add('Shell Armor','Defender','Critical immunity; halves slicing damage.');
-        add('Battle Armor','Defender','Audit notes specify slicing mitigation; installed registry differs. Review required.');
+       
     }
     if (damaging && tags.has('horn')) add('Mighty Horn','Attacker','×1.5 damage');
     if (damaging && tags.has('piercing')) add('Impale','Attacker','×1.3 damage');
@@ -806,9 +806,12 @@ export function moveInteractions(m, abilityReg = null) {
             available('Dead Eye','Attacker','Arrow, Cannon and Pulse moves never miss.');
         }
     }
-    if (damaging && (name.includes('beam') || name.includes('cannon'))) {
+    const BEAM_MOVES = new Set(['aurora beam','bubble beam','charge beam','hyper beam','ice beam','psybeam','signal beam','solar beam','moongeist beam','prismatic laser','meteor beam']);
+    if (damaging && (BEAM_MOVES.has(name) || name.includes('beam'))) {
         available('Power Core','Attacker','×1.3 damage for beam/pulse moves.');
-        if (name.includes('cannon') || name === 'snipe shot') available('Dead Eye','Attacker','Arrow, Cannon and Pulse moves never miss.');
+    }
+    if (damaging && (name.includes('cannon') || name === 'snipe shot')) {
+        available('Dead Eye','Attacker','Arrow, Cannon and Pulse moves never miss.');
     }
     if (tags.has('multihit') && !tags.has('fixed-multihit') && !tags.has('party-dependent-multihit') && name !== 'beat up') add('Skill Link','Attacker','Maximum hits if eligible variable-hit move');
     if (tags.has('ball-bomb')) available('Bulletproof','Defender','Immune to eligible ball and bomb moves.');

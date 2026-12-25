@@ -313,11 +313,6 @@ const redux = {
         "method": "level-up"
       },
       {
-        "name": "Rising Voltage",
-        "level": 57,
-        "method": "level-up"
-      },
-      {
         "name": "Thunder",
         "level": 61,
         "method": "level-up"
@@ -391,11 +386,6 @@ const redux = {
         "name": "Dark Pulse",
         "method": "tm/tutor",
         "level": null
-      },
-      {
-        "name": "Rising Voltage",
-        "method": "tm/tutor",
-        "level": null
       }
     ],
     "proposed": [
@@ -405,7 +395,7 @@ const redux = {
       "Memento",
       "Night Shade"
     ],
-    "restrictions": "Replace level 13 Spark with Charge Beam. No Energy Ball, Grass Knot, Ice Beam or Focus Blast. Destiny Bond Gen VII. Remove Nasty Plot from all access.",
+    "restrictions": "Replace level 13 Spark with Charge Beam. No Energy Ball, Grass Knot, Ice Beam or Focus Blast. Destiny Bond Gen VII. Remove Nasty Plot and Rising Voltage from all access.",
     "sourceUid": 1
   },
   "Redux Pawniard": {
@@ -2934,6 +2924,1034 @@ const redux = {
     ],
     "restrictions": "Mega Kick approved; level/TM placement pending. Player only; encounter 0.05%. No Swords Dance, Bulk Up, Belly Drum. Remove Reversal, Endeavor, Bide from all access.",
     "sourceUid": 13
+  },
+  "Redux Dewpider": {
+    "rows": [
+      {
+        "name": "Powder Snow",
+        "level": 1,
+        "method": "level-up"
+      },
+      {
+        "name": "Bug Bite",
+        "level": 1,
+        "method": "level-up"
+      },
+      {
+        "name": "Spider Web",
+        "level": 1,
+        "method": "level-up"
+      },
+      {
+        "name": "Infestation",
+        "level": 5,
+        "method": "level-up"
+      },
+      {
+        "name": "Icy Wind",
+        "level": 9,
+        "method": "level-up"
+      },
+      {
+        "name": "Bite",
+        "level": 13,
+        "method": "level-up"
+      },
+      {
+        "name": "Ice Shard",
+        "level": 17,
+        "method": "level-up"
+      },
+      {
+        "name": "Bug Buzz",
+        "level": 21,
+        "method": "level-up"
+      },
+      {
+        "name": "Lunge",
+        "level": 25,
+        "method": "level-up"
+      },
+      {
+        "name": "Protect",
+        "method": "tm/tutor",
+        "level": null
+      },
+      {
+        "name": "Substitute",
+        "method": "tm/tutor",
+        "level": null
+      },
+      {
+        "name": "Ice Beam",
+        "method": "tm/tutor",
+        "level": null
+      },
+      {
+        "name": "Blizzard",
+        "method": "tm/tutor",
+        "level": null
+      },
+      {
+        "name": "Icy Wind",
+        "method": "tm/tutor",
+        "level": null
+      },
+      {
+        "name": "Hail",
+        "method": "tm/tutor",
+        "level": null
+      },
+      {
+        "name": "X-Scissor",
+        "method": "tm/tutor",
+        "level": null
+      },
+      {
+        "name": "Leech Life",
+        "method": "tm/tutor",
+        "level": null
+      },
+      {
+        "name": "Lunge",
+        "method": "tm/tutor",
+        "level": null
+      },
+      {
+        "name": "Infestation",
+        "method": "tm/tutor",
+        "level": null
+      }
+    ],
+    "proposed": [
+      "Sticky Web",
+      "Stockpile",
+      "Spit Up",
+      "Power Split",
+      "Entrainment"
+    ],
+    "restrictions": "No unconditional recovery. Snow does not directly boost Body Press.",
+    "sourceUid": 10
+  },
+  "Redux Araquanid": {
+    "rows": [
+      {
+        "name": "Powder Snow",
+        "level": 1,
+        "method": "level-up"
+      },
+      {
+        "name": "Bug Bite",
+        "level": 1,
+        "method": "level-up"
+      },
+      {
+        "name": "Spider Web",
+        "level": 1,
+        "method": "level-up"
+      },
+      {
+        "name": "Infestation",
+        "level": 5,
+        "method": "level-up"
+      },
+      {
+        "name": "Icy Wind",
+        "level": 9,
+        "method": "level-up"
+      },
+      {
+        "name": "Bite",
+        "level": 13,
+        "method": "level-up"
+      },
+      {
+        "name": "Ice Shard",
+        "level": 17,
+        "method": "level-up"
+      },
+      {
+        "name": "Bug Buzz",
+        "level": 21,
+        "method": "level-up"
+      },
+      {
+        "name": "Lunge",
+        "level": 25,
+        "method": "level-up"
+      },
+      {
+        "name": "Hail",
+        "level": 29,
+        "method": "level-up"
+      },
+      {
+        "name": "Aurora Veil",
+        "level": 33,
+        "method": "level-up"
+      },
+      {
+        "name": "Leech Life",
+        "level": 37,
+        "method": "level-up"
+      },
+      {
+        "name": "Icicle Spear",
+        "level": 41,
+        "method": "level-up"
+      },
+      {
+        "name": "Iron Defense",
+        "level": 45,
+        "method": "level-up"
+      },
+      {
+        "name": "Icicle Crash",
+        "level": 49,
+        "method": "level-up"
+      },
+      {
+        "name": "Body Press",
+        "level": 53,
+        "method": "level-up"
+      },
+      {
+        "name": "X-Scissor",
+        "level": 57,
+        "method": "level-up"
+      },
+      {
+        "name": "Wide Guard",
+        "level": 61,
+        "method": "level-up"
+      },
+      {
+        "name": "Mirror Coat",
+        "level": 65,
+        "method": "level-up"
+      },
+      {
+        "name": "Protect",
+        "method": "tm/tutor",
+        "level": null
+      },
+      {
+        "name": "Substitute",
+        "method": "tm/tutor",
+        "level": null
+      },
+      {
+        "name": "Ice Beam",
+        "method": "tm/tutor",
+        "level": null
+      },
+      {
+        "name": "Blizzard",
+        "method": "tm/tutor",
+        "level": null
+      },
+      {
+        "name": "Icy Wind",
+        "method": "tm/tutor",
+        "level": null
+      },
+      {
+        "name": "Hail",
+        "method": "tm/tutor",
+        "level": null
+      },
+      {
+        "name": "X-Scissor",
+        "method": "tm/tutor",
+        "level": null
+      },
+      {
+        "name": "Leech Life",
+        "method": "tm/tutor",
+        "level": null
+      },
+      {
+        "name": "Lunge",
+        "method": "tm/tutor",
+        "level": null
+      },
+      {
+        "name": "Infestation",
+        "method": "tm/tutor",
+        "level": null
+      },
+      {
+        "name": "Aurora Veil",
+        "method": "tm/tutor",
+        "level": null
+      },
+      {
+        "name": "Iron Defense",
+        "method": "tm/tutor",
+        "level": null
+      },
+      {
+        "name": "Body Press",
+        "method": "tm/tutor",
+        "level": null
+      },
+      {
+        "name": "Icicle Crash",
+        "method": "tm/tutor",
+        "level": null
+      },
+      {
+        "name": "Liquidation",
+        "method": "tm/tutor",
+        "level": null
+      },
+      {
+        "name": "Poison Jab",
+        "method": "tm/tutor",
+        "level": null
+      },
+      {
+        "name": "Crunch",
+        "method": "tm/tutor",
+        "level": null
+      },
+      {
+        "name": "Reflect",
+        "method": "tm/tutor",
+        "level": null
+      },
+      {
+        "name": "Light Screen",
+        "method": "tm/tutor",
+        "level": null
+      },
+      {
+        "name": "Magic Coat",
+        "method": "tm/tutor",
+        "level": null
+      }
+    ],
+    "proposed": [
+      "Sticky Web",
+      "Stockpile",
+      "Spit Up",
+      "Power Split",
+      "Entrainment"
+    ],
+    "restrictions": "No unconditional recovery. Snow does not directly boost Body Press.",
+    "sourceUid": 10
+  },
+  "Redux Ralts": {
+    "rows": [
+      {
+        "name": "Water Gun",
+        "level": 1,
+        "method": "level-up"
+      },
+      {
+        "name": "Pursuit",
+        "level": 1,
+        "method": "level-up"
+      },
+      {
+        "name": "Leer",
+        "level": 1,
+        "method": "level-up"
+      },
+      {
+        "name": "Quick Attack",
+        "level": 5,
+        "method": "level-up"
+      },
+      {
+        "name": "Bite",
+        "level": 9,
+        "method": "level-up"
+      },
+      {
+        "name": "Aqua Jet",
+        "level": 13,
+        "method": "level-up"
+      },
+      {
+        "name": "Feint Attack",
+        "level": 17,
+        "method": "level-up"
+      },
+      {
+        "name": "Water Pulse",
+        "level": 21,
+        "method": "level-up"
+      },
+      {
+        "name": "Night Slash",
+        "level": 25,
+        "method": "level-up"
+      },
+      {
+        "name": "Protect",
+        "method": "tm/tutor",
+        "level": null
+      },
+      {
+        "name": "Substitute",
+        "method": "tm/tutor",
+        "level": null
+      },
+      {
+        "name": "Waterfall",
+        "method": "tm/tutor",
+        "level": null
+      },
+      {
+        "name": "Surf",
+        "method": "tm/tutor",
+        "level": null
+      },
+      {
+        "name": "Scald",
+        "method": "tm/tutor",
+        "level": null
+      },
+      {
+        "name": "Dark Pulse",
+        "method": "tm/tutor",
+        "level": null
+      },
+      {
+        "name": "Taunt",
+        "method": "tm/tutor",
+        "level": null
+      },
+      {
+        "name": "Rain Dance",
+        "method": "tm/tutor",
+        "level": null
+      }
+    ],
+    "proposed": [
+      "Destiny Bond",
+      "Memento",
+      "Encore",
+      "Mean Look",
+      "Disable"
+    ],
+    "restrictions": "No offensive setup via NFEs; branch restrictions override inheritance.",
+    "sourceUid": 11
+  },
+  "Redux Kirlia": {
+    "rows": [
+      {
+        "name": "Water Gun",
+        "level": 1,
+        "method": "level-up"
+      },
+      {
+        "name": "Pursuit",
+        "level": 1,
+        "method": "level-up"
+      },
+      {
+        "name": "Leer",
+        "level": 1,
+        "method": "level-up"
+      },
+      {
+        "name": "Quick Attack",
+        "level": 5,
+        "method": "level-up"
+      },
+      {
+        "name": "Bite",
+        "level": 9,
+        "method": "level-up"
+      },
+      {
+        "name": "Aqua Jet",
+        "level": 13,
+        "method": "level-up"
+      },
+      {
+        "name": "Feint Attack",
+        "level": 17,
+        "method": "level-up"
+      },
+      {
+        "name": "Water Pulse",
+        "level": 21,
+        "method": "level-up"
+      },
+      {
+        "name": "Night Slash",
+        "level": 25,
+        "method": "level-up"
+      },
+      {
+        "name": "Taunt",
+        "level": 29,
+        "method": "level-up"
+      },
+      {
+        "name": "Razor Shell",
+        "level": 33,
+        "method": "level-up"
+      },
+      {
+        "name": "Knock Off",
+        "level": 37,
+        "method": "level-up"
+      },
+      {
+        "name": "Waterfall",
+        "level": 41,
+        "method": "level-up"
+      },
+      {
+        "name": "Crunch",
+        "level": 45,
+        "method": "level-up"
+      },
+      {
+        "name": "Protect",
+        "method": "tm/tutor",
+        "level": null
+      },
+      {
+        "name": "Substitute",
+        "method": "tm/tutor",
+        "level": null
+      },
+      {
+        "name": "Waterfall",
+        "method": "tm/tutor",
+        "level": null
+      },
+      {
+        "name": "Surf",
+        "method": "tm/tutor",
+        "level": null
+      },
+      {
+        "name": "Scald",
+        "method": "tm/tutor",
+        "level": null
+      },
+      {
+        "name": "Dark Pulse",
+        "method": "tm/tutor",
+        "level": null
+      },
+      {
+        "name": "Taunt",
+        "method": "tm/tutor",
+        "level": null
+      },
+      {
+        "name": "Rain Dance",
+        "method": "tm/tutor",
+        "level": null
+      },
+      {
+        "name": "Knock Off",
+        "method": "tm/tutor",
+        "level": null
+      },
+      {
+        "name": "Throat Chop",
+        "method": "tm/tutor",
+        "level": null
+      },
+      {
+        "name": "Ice Punch",
+        "method": "tm/tutor",
+        "level": null
+      },
+      {
+        "name": "Shadow Sneak",
+        "method": "tm/tutor",
+        "level": null
+      },
+      {
+        "name": "U-turn",
+        "method": "tm/tutor",
+        "level": null
+      },
+      {
+        "name": "Trick",
+        "method": "tm/tutor",
+        "level": null
+      }
+    ],
+    "proposed": [
+      "Destiny Bond",
+      "Memento",
+      "Encore",
+      "Mean Look",
+      "Disable"
+    ],
+    "restrictions": "No offensive setup via NFEs; branch restrictions override inheritance.",
+    "sourceUid": 11
+  },
+  "Redux Gardevoir": {
+    "rows": [
+      {
+        "name": "Water Gun",
+        "level": 1,
+        "method": "level-up"
+      },
+      {
+        "name": "Pursuit",
+        "level": 1,
+        "method": "level-up"
+      },
+      {
+        "name": "Leer",
+        "level": 1,
+        "method": "level-up"
+      },
+      {
+        "name": "Quick Attack",
+        "level": 5,
+        "method": "level-up"
+      },
+      {
+        "name": "Bite",
+        "level": 9,
+        "method": "level-up"
+      },
+      {
+        "name": "Aqua Jet",
+        "level": 13,
+        "method": "level-up"
+      },
+      {
+        "name": "Feint Attack",
+        "level": 17,
+        "method": "level-up"
+      },
+      {
+        "name": "Water Pulse",
+        "level": 21,
+        "method": "level-up"
+      },
+      {
+        "name": "Night Slash",
+        "level": 25,
+        "method": "level-up"
+      },
+      {
+        "name": "Taunt",
+        "level": 29,
+        "method": "level-up"
+      },
+      {
+        "name": "Razor Shell",
+        "level": 33,
+        "method": "level-up"
+      },
+      {
+        "name": "Knock Off",
+        "level": 37,
+        "method": "level-up"
+      },
+      {
+        "name": "Waterfall",
+        "level": 41,
+        "method": "level-up"
+      },
+      {
+        "name": "Crunch",
+        "level": 45,
+        "method": "level-up"
+      },
+      {
+        "name": "Liquidation",
+        "level": 49,
+        "method": "level-up"
+      },
+      {
+        "name": "Poison Jab",
+        "level": 53,
+        "method": "level-up"
+      },
+      {
+        "name": "Swords Dance",
+        "level": 57,
+        "method": "level-up"
+      },
+      {
+        "name": "Sucker Punch",
+        "level": 61,
+        "method": "level-up"
+      },
+      {
+        "name": "Fell Stinger",
+        "level": 65,
+        "method": "level-up"
+      },
+      {
+        "name": "Protect",
+        "method": "tm/tutor",
+        "level": null
+      },
+      {
+        "name": "Substitute",
+        "method": "tm/tutor",
+        "level": null
+      },
+      {
+        "name": "Waterfall",
+        "method": "tm/tutor",
+        "level": null
+      },
+      {
+        "name": "Surf",
+        "method": "tm/tutor",
+        "level": null
+      },
+      {
+        "name": "Scald",
+        "method": "tm/tutor",
+        "level": null
+      },
+      {
+        "name": "Dark Pulse",
+        "method": "tm/tutor",
+        "level": null
+      },
+      {
+        "name": "Taunt",
+        "method": "tm/tutor",
+        "level": null
+      },
+      {
+        "name": "Rain Dance",
+        "method": "tm/tutor",
+        "level": null
+      },
+      {
+        "name": "Knock Off",
+        "method": "tm/tutor",
+        "level": null
+      },
+      {
+        "name": "Throat Chop",
+        "method": "tm/tutor",
+        "level": null
+      },
+      {
+        "name": "Ice Punch",
+        "method": "tm/tutor",
+        "level": null
+      },
+      {
+        "name": "Shadow Sneak",
+        "method": "tm/tutor",
+        "level": null
+      },
+      {
+        "name": "U-turn",
+        "method": "tm/tutor",
+        "level": null
+      },
+      {
+        "name": "Trick",
+        "method": "tm/tutor",
+        "level": null
+      },
+      {
+        "name": "Liquidation",
+        "method": "tm/tutor",
+        "level": null
+      },
+      {
+        "name": "Poison Jab",
+        "method": "tm/tutor",
+        "level": null
+      },
+      {
+        "name": "Smart Strike",
+        "method": "tm/tutor",
+        "level": null
+      },
+      {
+        "name": "Swords Dance",
+        "method": "tm/tutor",
+        "level": null
+      },
+      {
+        "name": "Sucker Punch",
+        "method": "tm/tutor",
+        "level": null
+      },
+      {
+        "name": "Ice Beam",
+        "method": "tm/tutor",
+        "level": null
+      },
+      {
+        "name": "Brick Break",
+        "method": "tm/tutor",
+        "level": null
+      },
+      {
+        "name": "Psychic Fangs",
+        "method": "tm/tutor",
+        "level": null
+      }
+    ],
+    "proposed": [
+      "Destiny Bond",
+      "Memento",
+      "Encore",
+      "Mean Look",
+      "Disable"
+    ],
+    "restrictions": "Branch restrictions: Gallade cannot inherit prohibited moves via NFEs. Swords Dance is final-stage Gardevoir only.",
+    "sourceUid": 11
+  },
+  "Redux Gallade": {
+    "rows": [
+      {
+        "name": "Water Gun",
+        "level": 1,
+        "method": "level-up"
+      },
+      {
+        "name": "Pursuit",
+        "level": 1,
+        "method": "level-up"
+      },
+      {
+        "name": "Leer",
+        "level": 1,
+        "method": "level-up"
+      },
+      {
+        "name": "Quick Attack",
+        "level": 5,
+        "method": "level-up"
+      },
+      {
+        "name": "Bite",
+        "level": 9,
+        "method": "level-up"
+      },
+      {
+        "name": "Aqua Jet",
+        "level": 13,
+        "method": "level-up"
+      },
+      {
+        "name": "Feint Attack",
+        "level": 17,
+        "method": "level-up"
+      },
+      {
+        "name": "Water Pulse",
+        "level": 21,
+        "method": "level-up"
+      },
+      {
+        "name": "Night Slash",
+        "level": 25,
+        "method": "level-up"
+      },
+      {
+        "name": "Taunt",
+        "level": 29,
+        "method": "level-up"
+      },
+      {
+        "name": "Razor Shell",
+        "level": 33,
+        "method": "level-up"
+      },
+      {
+        "name": "Knock Off",
+        "level": 37,
+        "method": "level-up"
+      },
+      {
+        "name": "Waterfall",
+        "level": 41,
+        "method": "level-up"
+      },
+      {
+        "name": "Crunch",
+        "level": 45,
+        "method": "level-up"
+      },
+      {
+        "name": "Play Rough",
+        "level": 49,
+        "method": "level-up"
+      },
+      {
+        "name": "Life Dew",
+        "level": 53,
+        "method": "level-up"
+      },
+      {
+        "name": "Helping Hand",
+        "level": 57,
+        "method": "level-up"
+      },
+      {
+        "name": "Heal Pulse",
+        "level": 61,
+        "method": "level-up"
+      },
+      {
+        "name": "Healing Wish",
+        "level": 65,
+        "method": "level-up"
+      },
+      {
+        "name": "Protect",
+        "method": "tm/tutor",
+        "level": null
+      },
+      {
+        "name": "Substitute",
+        "method": "tm/tutor",
+        "level": null
+      },
+      {
+        "name": "Waterfall",
+        "method": "tm/tutor",
+        "level": null
+      },
+      {
+        "name": "Surf",
+        "method": "tm/tutor",
+        "level": null
+      },
+      {
+        "name": "Scald",
+        "method": "tm/tutor",
+        "level": null
+      },
+      {
+        "name": "Dark Pulse",
+        "method": "tm/tutor",
+        "level": null
+      },
+      {
+        "name": "Taunt",
+        "method": "tm/tutor",
+        "level": null
+      },
+      {
+        "name": "Rain Dance",
+        "method": "tm/tutor",
+        "level": null
+      },
+      {
+        "name": "Knock Off",
+        "method": "tm/tutor",
+        "level": null
+      },
+      {
+        "name": "Throat Chop",
+        "method": "tm/tutor",
+        "level": null
+      },
+      {
+        "name": "Ice Punch",
+        "method": "tm/tutor",
+        "level": null
+      },
+      {
+        "name": "Shadow Sneak",
+        "method": "tm/tutor",
+        "level": null
+      },
+      {
+        "name": "U-turn",
+        "method": "tm/tutor",
+        "level": null
+      },
+      {
+        "name": "Trick",
+        "method": "tm/tutor",
+        "level": null
+      },
+      {
+        "name": "Play Rough",
+        "method": "tm/tutor",
+        "level": null
+      },
+      {
+        "name": "Life Dew",
+        "method": "tm/tutor",
+        "level": null
+      },
+      {
+        "name": "Dazzling Gleam",
+        "method": "tm/tutor",
+        "level": null
+      },
+      {
+        "name": "Moonblast",
+        "method": "tm/tutor",
+        "level": null
+      },
+      {
+        "name": "Liquidation",
+        "method": "tm/tutor",
+        "level": null
+      },
+      {
+        "name": "Reflect",
+        "method": "tm/tutor",
+        "level": null
+      },
+      {
+        "name": "Light Screen",
+        "method": "tm/tutor",
+        "level": null
+      },
+      {
+        "name": "Safeguard",
+        "method": "tm/tutor",
+        "level": null
+      },
+      {
+        "name": "Wish",
+        "method": "tm/tutor",
+        "level": null
+      },
+      {
+        "name": "Wide Guard",
+        "method": "tm/tutor",
+        "level": null
+      },
+      {
+        "name": "Quick Guard",
+        "method": "tm/tutor",
+        "level": null
+      },
+      {
+        "name": "Heal Bell",
+        "method": "tm/tutor",
+        "level": null
+      },
+      {
+        "name": "Misty Terrain",
+        "method": "tm/tutor",
+        "level": null
+      }
+    ],
+    "proposed": [
+      "Destiny Bond",
+      "Memento",
+      "Encore",
+      "Mean Look",
+      "Disable"
+    ],
+    "restrictions": "No offensive setup including Swords Dance via NFE. Branch restrictions override inheritance. Remove Spirit Break, Bulk Up from all access.",
+    "sourceUid": 12
   }
 };
 export function resolveRedux(name) {

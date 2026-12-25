@@ -1,3 +1,41 @@
+# Mega-Verse Engine 0.9.4 — Move Registry Reconciliation & Redux Chandelure Update
+
+Reconciles all remaining Move Registry rulings in `MVE_0_7_7_Move_Registry.json` and updates Redux Chandelure's learnset in `learnsets.js` and `Redux_Balance_V1_5_2_Lorebook.json`.
+
+- **Redux Chandelure (`learnsets.js`, `Redux_Balance_V1_5_2_Lorebook.json`):** Removed *Rising Voltage* from level-up and TM/tutor access and added it to explicit restrictions.
+- **Move Registry `0.7.7` (`MVE_0_7_7_Move_Registry.json`):**
+  - *Rising Voltage*: Removed provisional Redux Chandelure assignment.
+  - *Meteor Crash*: Confirmed on evolution for Redux Clefable (and Partner Redux Clefable).
+  - *Draco Blade*: Archived (Bethany's Gible mystery gift removed).
+  - *Smite*: Approved for most Electric-types as an adaptive-category move (Physical or Special based on higher attacking stat).
+  - *Tachyon Slicer*, *Mighty Strike*, *Petal Slash*: Confirmed as Swords of Justice signature moves (Cobalion, Terrakion, Virizion).
+  - *Nihil Light*: Confirmed for Mega Zygarde (converted from Core Enforcer upon Mega Evolution).
+  - *Meteor Beam* & *Scale Shot*: Approved as official backports with full metadata.
+  - *Snipe Shot*: Excluded/deferred from active Alola use.
+
+---
+
+# Mega-Verse Engine 0.9.3 — Complete Redux V1.5 Learnsets
+
+Populates the three previously empty Redux V1.5 learnset lines in `learnsets.js` (and companion `Redux_Balance_V1_5_1_Lorebook.json`):
+
+- **Redux Dewpider / Araquanid (UID 10):** Full level-up, TM/tutor (including approved *Body Press*), and proposed egg moves, preserving no unconditional recovery and Snow/Body Press rules.
+- **Redux Ralts / Kirlia / Gardevoir (UID 11):** Shared setup-free Water/Dark NFE base with final-stage Gardevoir *Swords Dance*, *Liquidation*, and *Impale*-eligible piercing coverage (*Poison Jab*, *Smart Strike*, *Fell Stinger*).
+- **Redux Ralts / Kirlia / Gallade (UID 12):** Shared setup-free NFE base with final-stage Water/Fairy support/bulky learnset (including approved *Life Dew*), excluding *Swords Dance*, *Spirit Break*, and *Bulk Up*.
+- All Redux Mega forms (*Redux Mega Gardevoir*, *Redux Mega Gallade*) automatically inherit their pre-Mega learnsets via `resolveRedux()`.
+
+---
+
+# Mega-Verse Engine 0.9.2 — Active Alola Ability Reconciliation
+
+Reconciles all 16 previously flagged active Alola abilities in `MVE_0_6_2_Ability_Registry.json` and removes the stale Battle Armor slicing-review warning from code.
+
+- **Battle Armor (`dex.js`, `synergy.js`):** Removed the outdated slicing-mitigation review warning and stopped withholding Battle Armor from synergy/context evaluation; Battle Armor uses its approved registry definition (critical immunity + entry hazard immunity).
+- **Power Core (`dex.js`):** Formalized the beam/pulse move list (all `pulse`-tagged moves plus canonical beam moves: *Aurora Beam*, *Bubble Beam*, *Charge Beam*, *Hyper Beam*, *Ice Beam*, *Psybeam*, *Signal Beam*, *Solar Beam*, *Moongeist Beam*, *Prismatic Laser*, *Meteor Beam*).
+- **Ability Registry `0.6.2` (`MVE_0_6_2_Ability_Registry.json`):** Reconciled all 16 active Alola `clarification-required` entries (*All-Out Melee*, *Flowermaid* [purple petal = Ghost], *Forewarn*, *Freezing Point*, *Healer*, *Honey Gather*, *Illuminate*, *Lift-off*, *Limber*, *Loud Bang*, *Pacifist's Glare*, *Power Core*, *Scrap Taker*, *Venerated Calamity*, *Warmonger*, *Zanshin*). Zero active Alola abilities remain in `Review`.
+
+---
+
 # Mega-Verse Engine 0.9.1 — Complete Ability Synergy & Formatting Pass
 
 Expands `moveInteractions()` (`dex.js`) and `synergy.js` to cover the full Gen VII USUM baseline ability set and all move-interacting Mega-Verse original and official-modified abilities from `MVE_0_6_1_Ability_Registry.json`.
