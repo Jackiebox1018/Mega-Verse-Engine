@@ -5,7 +5,7 @@ import { resolveRedux } from './learnsets.js';
 export const slot = 'mve_ubsufm_reference';
 const tokens = (s) => (s ? Math.ceil(new TextEncoder().encode(s).length / 4) : 0);
 const header =
-    '[UBS/UFM reference only. Use exact current form. One main + separate fixed passive. Rule 6: add eligible independent offense bonuses once. Confirmed vs conditional/unknown state separated. Informational only; no grants or actions. Base HP/Atk/Def/SpA/SpD/Spe.]';
+    '[UBS/UFM reference only. Use exact current form. One main + separate fixed passive (main resolves before passive on simultaneous triggers). Rule 6: add eligible independent offense bonuses once. Confirmed vs conditional/unknown state separated. Informational only; no grants or actions. Base HP/Atk/Def/SpA/SpD/Spe.]';
 const prefix = new Set(
     'mega redux totem venerated partner alolan kantonian galarian paldean hisuian primal gigantamax dynamax'.split(
         ' ',
@@ -108,6 +108,40 @@ const CUSTOM_FIELD_RULES = [
         triggers: ['toxic terrain', 'toxic surge', 'toxic barrier', 'toxic shell'],
         line:
             'Field · Toxic Terrain (Poison Terrain, 5 turns / 8 Terrain Extender): Grounded Pokémon get 50% ordinary HP recovery (both sides incl. Poison/Steel; Regenerator & Pain Split exempt). Grounded attackers gain ×1.3 Poison damaging moves (separate from Rule 6). No auto-poison, residual damage, or immunity bypass; replaces terrain, coexists with weather.',
+    },
+];
+
+
+// Dual-slot ability interaction rulings auto-linked when relevant moves or abilities appear.
+const ABILITY_INTERACTION_RULES = [
+    {
+        name: 'Ability Suppression/Protection',
+        triggers: ['gastro acid', 'neutralizing gas', 'core enforcer', 'ability shield'],
+        line:
+            'Rule · Dual-Slot Suppression/Protection: Gastro Acid, Neutralizing Gas, and Core Enforcer suppress both main ability and fixed passive. Ability Shield protects both slots.',
+    },
+    {
+        name: 'Ability Bypass',
+        triggers: ['mold breaker', 'teravolt', 'turboblaze', 'sunsteel strike', 'moongeist beam', 'photon geyser'],
+        line:
+            'Rule · Dual-Slot Bypass: Mold Breaker, Teravolt, Turboblaze, Sunsteel Strike, Moongeist Beam, and Photon Geyser bypass eligible defensive main abilities and fixed passives.',
+    },
+    {
+        name: 'Ability Swap/Copy',
+        triggers: [
+            'skill swap',
+            'role play',
+            'trace',
+            'entrainment',
+            'simple beam',
+            'worry seed',
+            'mummy',
+            'wandering spirit',
+            'receiver',
+            'power of alchemy',
+        ],
+        line:
+            'Rule · Main-Slot Swap/Copy: Skill Swap, Role Play, Entrainment, Simple Beam, Worry Seed, Mummy, Wandering Spirit, Receiver, and Power of Alchemy affect or copy the main ability only (fixed passive unaffected). Trace mirrors its own slot (main→main, passive→passive; fails if passive-slot Trace targets a Pokémon with no fixed passive).',
     },
 ];
 
@@ -579,17 +613,17 @@ export function build(pack, chat, prefs, maxContext = 0, abilityReg = null, move
         }
     }
 
-    // 5. Custom field condition definitions (Eerie Fog, Toxic Terrain) auto-linked from chat or injected profiles/abilities/moves.
+    // 5. Custom field conditions & dual-slot ability interaction rules auto-linked from chat or injected context.
     if (prefs.depth && (cleanedPadded || result.text)) {
         const scanText = (cleanedPadded || ' ') + ' ' + clean(result.text) + ' ';
         const injectedMovesLower = new Set(result.moves.map(clean));
-        for (const field of CUSTOM_FIELD_RULES) {
-            if (injectedMovesLower.has(clean(field.name))) continue;
-            if (!field.triggers.some((t) => scanText.includes(' ' + t + ' '))) continue;
-            const proposal = (result.text || header) + '\n' + field.line;
+        for (const rule of [...CUSTOM_FIELD_RULES, ...ABILITY_INTERACTION_RULES]) {
+            if (injectedMovesLower.has(clean(rule.name))) continue;
+            if (!rule.triggers.some((t) => scanText.includes(' ' + t + ' '))) continue;
+            const proposal = (result.text || header) + '\n' + rule.line;
             const size = tokens(proposal);
             if (size > budget) {
-                result.skipped.push(field.name);
+                result.skipped.push(rule.name);
                 continue;
             }
             result.text = proposal;
