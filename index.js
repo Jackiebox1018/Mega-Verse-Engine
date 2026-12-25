@@ -145,7 +145,7 @@ function show(tab = 'alola', term = '', filter = 'search') {
         orb = make('span', null, 'mv-orb'),
         titles = make('div');
     orb.setAttribute('aria-hidden', 'true');
-    titles.append(make('small', 'ROTOM-DEX \u00b7 MVE 0.9.4'), make('h2', 'Mega-Verse Dex'));
+    titles.append(make('small', 'ROTOM-DEX \u00b7 MVE 0.9.5'), make('h2', 'Mega-Verse Dex'));
     brand.append(orb, titles);
     head.append(
         brand,
@@ -585,7 +585,7 @@ function show(tab = 'alola', term = '', filter = 'search') {
             All: (r) => true,
             Changes: hasChanges,
             Passives: (r) => r.passives.length,
-            Review: (r) => !!r.review || !!r.proposal,
+            ...(rows.some((r) => r.review || r.proposal) ? { Review: (r) => !!r.review || !!r.proposal } : {}),
         };
         if (rows.some((r) => r.habitat)) options.Habitats = (r) => !!r.habitat;
         if (!full || !options[mode]) mode = 'All';
