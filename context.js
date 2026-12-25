@@ -342,8 +342,11 @@ export function build(pack, chat, prefs, maxContext = 0, abilityReg = null, move
             }
 
             const fullLine = extras.length ? baseMoveLine + ' \u00b7 ' + extras.join(' | ') : baseMoveLine;
+            const warnOnly = extras.filter((e) => e.startsWith('Learnset note'));
+            const warnLine = warnOnly.length ? baseMoveLine + ' \u00b7 ' + warnOnly.join(' | ') : '';
             const candidatesToTry = [
                 { text: fullLine, syn: synAdded + (cond.fixed || cond.variable || cond.field || cond.secondary ? 1 : 0) },
+                ...(warnLine && warnLine !== fullLine ? [{ text: warnLine, syn: 0 }] : []),
                 { text: baseMoveLine, syn: 0 },
             ];
             for (const attempt of candidatesToTry) {
