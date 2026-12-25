@@ -145,7 +145,7 @@ function show(tab = 'alola', term = '', filter = 'search') {
         orb = make('span', null, 'mv-orb'),
         titles = make('div');
     orb.setAttribute('aria-hidden', 'true');
-    titles.append(make('small', 'ROTOM-DEX \u00b7 MVE 0.8.6'), make('h2', 'Mega-Verse Dex'));
+    titles.append(make('small', 'ROTOM-DEX \u00b7 MVE 0.9.0'), make('h2', 'Mega-Verse Dex'));
     brand.append(orb, titles);
     head.append(
         brand,
@@ -709,7 +709,7 @@ function show(tab = 'alola', term = '', filter = 'search') {
     }
     function synergyPanel(rows, main, passive, byMain, back, stats, types) {
         const panel = make('article');
-        panel.append(make('h3', 'Pokémon-specific synergy · Preview'), note('Select an ability and a source-listed move. Conditional effects are not assumed active; unsupported interactions are not ruled out.'));
+        panel.append(make('h3', 'Pokémon-specific synergy'), note('Select an ability and a source-listed move. Conditional effects are not assumed active; unsupported interactions are not ruled out.'));
         const choices = abilityOptions(main), select = make('select'), move = make('select'), result = make('div');
         select.setAttribute('aria-label','Active main ability'); move.setAttribute('aria-label','Move');
         for (const n of choices.length ? choices : ['']) { const o=make('option',n||'Unresolved');o.value=n;select.append(o); }
@@ -775,7 +775,7 @@ function show(tab = 'alola', term = '', filter = 'search') {
                 if(failures.length){const section=make('details');section.append(make('summary','Unavailable moves · '+failures.length));for(const f of failures)section.append(note(f));output.append(section);}
             }catch(e){output.append(note(e.message));}finally{all.disabled=false;stop.disabled=true;select.disabled=false;}
         },'mv-action');
-        bulk.append(make('h3','Complete movepool analysis · Preview'),note('Analyzes unique source-listed moves, including utility. Uncached moves require PokéAPI; incomplete results are reported.'),all,stop,progress,output);panel.append(bulk);
+        bulk.append(make('h3','Complete movepool analysis'),note('Analyzes unique source-listed moves, including utility. Uncached moves require PokéAPI; incomplete results are reported.'),all,stop,progress,output);panel.append(bulk);
 
         return panel;
     }
@@ -1277,7 +1277,8 @@ function show(tab = 'alola', term = '', filter = 'search') {
                         plan.budget.toLocaleString() +
                         ' tokens' +
                         (plan.abilities.length ? ' \u00b7 +' + plan.abilities.length + ' ab' : '') +
-                        (plan.moves.length ? ' \u00b7 +' + plan.moves.length + ' mv' : ''),
+                        (plan.moves.length ? ' \u00b7 +' + plan.moves.length + ' mv' : '') +
+                        (plan.synergies ? ' \u00b7 +' + plan.synergies + ' syn' : ''),
                 ),
                 make(
                     'p',
@@ -1369,7 +1370,7 @@ function show(tab = 'alola', term = '', filter = 'search') {
         }
         body.append(
             note(
-                'Pins come first. Up to 3 pins and 4 profiles total. Custom/modified abilities auto-link; moves inject from the Move Registry and cached USUM moves (common single-word moves require a battle cue like \u201cused Protect\u201d).',
+                'Pins come first. Up to 3 pins and 4 profiles total. Custom/modified abilities auto-link; baseline abilities still inform move synergy without burning standalone tokens. Moves prioritize campaign overrides and recency (common single-word moves require a battle cue like \u201cused Protect\u201d). Confirmed vs. conditional battle states are kept separate.',
             ),
         );
         display();

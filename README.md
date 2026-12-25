@@ -1,3 +1,35 @@
+# Mega-Verse Engine 0.9.0 — Intelligent Context Injection
+
+Upgrades the MVE 0.5 context injection pipeline with universal move classifications, conditional mechanics, ability interactions, Pokémon-specific synergy, and Redux learnset restriction awareness — while graduating previously labeled preview tools into completed release features.
+
+## What’s new in 0.9.0
+
+- **Intelligent Context Injection (`context.js`):**
+  - **Battle-cue filtering:** Common single-word moves that overlap with everyday prose (e.g., *Protect*, *Rest*, *Cut*, *Bite*, *Fly*, *Psychic*, *Wish*) now require a battle cue (such as *"used Protect"*, *"Protect!"*, or quoted callouts) before injecting, preventing false-positive token spend.
+  - **Token-efficient ability linking:** Only Mega-Verse original and official-modified abilities inject standalone definitions (with clean word-boundary trimming above 260 characters instead of silent drops). Gen VII baseline abilities no longer consume standalone tokens, yet remain active for move-synergy evaluation.
+  - **Override & recency priority:** Matched moves prioritize campaign overrides/originals and most-recent mentions; cached USUM moves work even without an imported Move Registry, and incomplete `catalogOnly` stubs are never injected.
+  - **Confirmed vs. conditional separation:** Integrates `conditional.js`, `dex.js`, and `synergy.js` into injected move lines without assuming active main abilities, HP thresholds, or battle outcomes. Fixed passives and single-main Pokémon emit confirmed interactions and Rule 6 additive offensive multipliers; multi-main, `byMain`, target-dependent, and field-dependent interactions are explicitly marked conditional.
+  - **Redux V1.5 learnset restriction notes:** Surfaces a brief informational note if a mentioned move is explicitly prohibited for an included Redux form.
+- **Graduated features (Preview labels removed):**
+  - **Conditional mechanics (`conditional.js`):** Expanded Gen VII secondary-effect, variable-power, fixed-damage, and field-condition coverage; updated Blizzard, Aurora Veil, and Hail to reflect the approved Unified Hail/Snow rule; added approved custom/backport conditional moves (*Aero-Shot*, *Bravado*, *Rising Voltage*, *Grassy Glide*, *Hearth Bloom*, *Meteor Crash*, *Petal Slash*, *Blue Moon*, *Smite*, *Floaty Fall*, *Splishy Splash*, *Buzzy Buzz*, *Sizzly Slide*).
+  - **Move interactions & Pokémon synergy (`dex.js`, `synergy.js`):** Integrated approved Mega-Verse / Redux V1.5 abilities (*Rocky Exterior*, *Moon Spirit*, *Fighting Spirit*, *Ghostlight*, *Molten Down*, *Scrap Taker*, *Catastrophe*, *Spirit Bulwark*, *Tactical Retreat*, *Abyssal Hunter*, *Merciless*, *Pressure Membrane*, *Crispy Cream*) with Rule 6 additive stacking and *Aero-Shot* Technician handling.
+  - **Classification fix (`classification.js`):** Fixed ID #724 name typo (*Searing Sunraze Smash*).
+
+## Remaining data-blocked items (reference-only)
+
+- **Battle Armor:** Slicing mitigation discrepancy between audit notes and the installed Ability Registry remains flagged for reconciliation; Battle Armor is withheld from automated context rules.
+- **Redux V1.5 empty learnsets:** *Redux Dewpider/Araquanid* and *Redux Ralts/Kirlia/Gardevoir/Gallade* have no source-listed learnset tables yet and remain unresolved without canonical fallback.
+- **PokéAPI move text:** On-demand PokéAPI move descriptions reflect modern text rather than strict Gen VII USUM wording.
+
+## Upgrade instructions
+
+1. Back up your active extension folder and exported databases.
+2. Extract `MVE_0_9_0.zip` into your existing Mega-Verse Engine extension folder, replacing all extension files.
+3. Restart SillyTavern and reload the browser. Verify the header reads `ROTOM-DEX · MVE 0.9.0`.
+4. Existing imported Alola, Ability, and Move registries and cached PokéAPI records are preserved automatically.
+
+---
+
 # Mega-Verse Engine 0.8.6 — Complete movepool analysis preview
 
 Adds registry-backed ball/bomb, wind, powder, dance, recoil/crash, healing, low-power, priority, reflection and contact interaction previews. Sheer Force uses only explicit approved move rulings for now; canonical secondary-effect extraction is pending. No registry changes. Battle Armor and historical validation remain pending. Interactions are advisory, not battle execution. Replace all extension files and restart.

@@ -1,14 +1,38 @@
-import { clean, resolved, resolveAbility, mergeMoves, moveLine, moveInteractions } from './dex.js';
+import { clean, resolved, resolveAbility, mergeMoves, moveLine, moveConditions } from './dex.js';
+import { evaluateContextSynergy } from './synergy.js';
+import { resolveRedux } from './learnsets.js';
 
 export const slot = 'mve_ubsufm_reference';
 const tokens = (s) => (s ? Math.ceil(new TextEncoder().encode(s).length / 4) : 0);
 const header =
-    '[UBS/UFM reference only. Use the exact current form. Choose one main; fixed passive is separate. Add eligible offense bonuses once. No grants or actions. Base HP/Atk/Def/SpA/SpD/Spe.]';
+    '[UBS/UFM reference only. Use exact current form. One main + separate fixed passive. Rule 6: add eligible independent offense bonuses once. Confirmed vs conditional/unknown state separated. Informational only; no grants or actions. Base HP/Atk/Def/SpA/SpD/Spe.]';
 const prefix = new Set(
     'mega redux totem venerated partner alolan kantonian galarian paldean hisuian primal gigantamax dynamax'.split(
         ' ',
     ),
 );
+
+// Single-word moves that overlap with ordinary English RP prose require a battle cue before injecting.
+const AMBIGUOUS_SINGLE_WORD_MOVES = new Set(
+    (
+        'absorb acid agility assist attract barrage barrier belch bide bind bite blizzard block bounce brine ' +
+        'bubble captivate celebrate charge charm chatter clamp coil confide confusion constrict conversion ' +
+        'copycat counter covet crunch curse cut defog detect dig disable discharge dive embargo ember encore ' +
+        'endeavor endure eruption explosion facade feint fissure flail flash fling fly foresight frustration ' +
+        'glare gravity growl growth grudge gust hail harden haze hex howl hurricane hypnosis imprison incinerate ' +
+        'inferno infestation ingrain instruct judgment kinesis leer lick lunge magnitude meditate memento ' +
+        'metronome mimic minimize mist nightmare outrage overheat payback peck pluck pound powder present ' +
+        'protect psychic purify pursuit quash rage recover recycle reflect refresh rest retaliate return revenge ' +
+        'reversal roar roost round safeguard scald scratch screech sharpen sing sketch slam slash sludge smog ' +
+        'snarl snatch snore soak spark spikes spite splash spore spotlight stomp strength struggle submission ' +
+        'substitute surf swagger swallow swift tackle taunt teleport thief thrash thunder tickle torment toxic ' +
+        'transform trick uproar waterfall whirlpool whirlwind wish withdraw wrap yawn'
+    ).split(' '),
+);
+
+const BATTLE_CUE_RE =
+    /(?:^| )(?:used|uses|use|using|launched|launches|launch|launching|fired|fires|fire|firing|cast|casts|casting|struck with|strikes with|strike with|attacked with|attacks with|attack with|hit with|hits with|hit by|blocked with|blocks with|block with|dodged|dodges|dodge|unleashed|unleashes|unleash|unleashing|commanded|commands|command|ordered|orders|order|tried|tries|try|trying|went for|goes for|go for|followed up with|follows up with|follow up with|triggered|triggers|trigger|activated|activates|activate|move) ([a-z0-9]+)(?: |$)/g;
+
 const nameOf = (x) => clean(x);
 const ready = (r) =>
     !(
@@ -20,6 +44,13 @@ const ready = (r) =>
         r.form === 'Elgyem' ||
         r.form === 'Redux Petreon'
     );
+
+function trimText(s, max) {
+    if (!s || s.length <= max) return s || '';
+    const cut = s.slice(0, max - 1);
+    const space = cut.lastIndexOf(' ');
+    return (space > max * 0.6 ? cut.slice(0, space) : cut).replace(/[.,;:\s]+$/, '') + '\u2026';
+}
 
 function line(r, detailed) {
     const p = r.base ? resolved(r) : r;
@@ -70,12 +101,42 @@ function rowAbilityNames(r) {
 
 function injectableAbility(a) {
     if (!a || !a.definition) return false;
-    if (a.classification === 'retired-migration-only') return false;
-    if (a.classification === 'official-baseline' && !a.definition) return false;
+    // Skip standard Gen VII baseline definitions to conserve tokens; baseline interactions still surface on moves.
+    if (a.classification === 'official-baseline' || a.classification === 'retired-migration-only') return false;
     const st = String(a.implementation_status || '');
     if (st.includes('deferred') || st === 'retired') return false;
-    if (a.definition.length > 260) return false;
     return !/[<>{}|\x00-\x1f]/.test(a.definition);
+}
+
+function findMoveMentionPos(moveName, rawText, cleanedPadded, cuedWords) {
+    const key = clean(moveName);
+    if (!key) return -1;
+    const needle = ' ' + key + ' ';
+    const pos = cleanedPadded.lastIndexOf(needle);
+    if (pos < 0) return -1;
+    const singleWord = !key.includes(' ');
+    if (singleWord && (AMBIGUOUS_SINGLE_WORD_MOVES.has(key) || key.length <= 4)) {
+        if (cuedWords.has(key)) return cuedWords.get(key);
+        const escaped = moveName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const callout = new RegExp('(?:["\u201c\u201d\'\u2018\u2019]' + escaped + '["\u201c\u201d\'\u2018\u2019]|\\b' + escaped + '!)', 'i');
+        return callout.test(rawText) ? pos : -1;
+    }
+    return pos;
+}
+
+function reduxRestrictionWarning(row, moveName) {
+    if (!row?.form || (!row.form.startsWith('Redux ') && row.group !== 'Redux')) return '';
+    const entry = resolveRedux(row.form);
+    if (!entry?.restrictions) return '';
+    const key = clean(moveName);
+    if (!key) return '';
+    const sentences = entry.restrictions.split(/\.\s+/);
+    for (const s of sentences) {
+        if (/^(?:No|Remove)\b/i.test(s.trim()) && (' ' + clean(s) + ' ').includes(' ' + key + ' ')) {
+            return 'Learnset note (' + row.form + '): ' + moveName + ' is restricted in Redux V1.5.';
+        }
+    }
+    return '';
 }
 
 let previous, index;
@@ -180,16 +241,16 @@ export function build(pack, chat, prefs, maxContext = 0, abilityReg = null, move
     const idx = registry(pack);
     const cap = maxTokens(maxContext);
     const budget = cap > 0 ? Math.min(prefs.limit, cap) : prefs.limit;
-    const result = { text: '', used: [], abilities: [], moves: [], skipped: [], size: 0, budget };
+    const result = { text: '', used: [], abilities: [], moves: [], synergies: 0, skipped: [], size: 0, budget };
     if (!idx) return result;
     const candidates = new Set(prefs.pins);
+    const recent = [];
     if (prefs.depth) {
-        const messages = [];
-        for (let i = chat.length - 1; i >= 0 && messages.length < prefs.depth; i--) {
+        for (let i = chat.length - 1; i >= 0 && recent.length < prefs.depth; i--) {
             const x = chat[i];
-            if (!x?.is_system && !x?.extra?.tool_invocations && typeof x?.mes === 'string') messages.push(x);
+            if (!x?.is_system && !x?.extra?.tool_invocations && typeof x?.mes === 'string') recent.push(x);
         }
-        for (const m of messages) for (const n of mentions(idx, m.mes)) candidates.add(n);
+        for (const m of recent) for (const n of mentions(idx, m.mes)) candidates.add(n);
     }
     const includedRows = [];
     for (const name of candidates) {
@@ -219,7 +280,7 @@ export function build(pack, chat, prefs, maxContext = 0, abilityReg = null, move
                 const entry = resolveAbility(abilityReg, abName);
                 if (!injectableAbility(entry) || seenAb.has(entry.name)) continue;
                 seenAb.add(entry.name);
-                const abLine = 'Ability \u00b7 ' + entry.name + ': ' + entry.definition;
+                const abLine = 'Ability \u00b7 ' + entry.name + ': ' + trimText(entry.definition, 260);
                 const proposal = result.text + '\n' + abLine;
                 const size = tokens(proposal);
                 if (size > budget) continue;
@@ -229,19 +290,73 @@ export function build(pack, chat, prefs, maxContext = 0, abilityReg = null, move
             }
         }
     }
-    if (prefs.depth && moveReg) {
-        const recent = chat.filter(x => !x?.is_system && !x?.extra?.tool_invocations && typeof x?.mes === 'string').slice(-prefs.depth);
-        const words = ' ' + clean(recent.map(x => x.mes).join(' ').slice(-12000)) + ' ';
+    if (prefs.depth && (moveReg || cachedMoves.length)) {
+        // Order recent chronologically so lastIndexOf reflects the most recent mention.
+        const chronological = [...recent].reverse();
+        const rawText = chronological.map((x) => x.mes).join(' ').slice(-12000);
+        const cleanedPadded = ' ' + clean(rawText) + ' ';
+        const cuedWords = new Map();
+        BATTLE_CUE_RE.lastIndex = 0;
+        let match;
+        while ((match = BATTLE_CUE_RE.exec(cleanedPadded))) {
+            cuedWords.set(match[1], match.index);
+        }
+
+        const matchedMoves = [];
         for (const m of mergeMoves(moveReg, cachedMoves).values()) {
+            if (m.catalogOnly && !m.effect) continue;
+            const pos = findMoveMentionPos(m.name, rawText, cleanedPadded, cuedWords);
+            if (pos < 0) continue;
+            const isOverride = m.classification === 'mega-verse-original' || m.classification === 'official-modified';
+            matchedMoves.push({ m, pos, isOverride });
+        }
+        matchedMoves.sort((a, b) => Number(b.isOverride) - Number(a.isOverride) || b.pos - a.pos);
+
+        for (const { m } of matchedMoves) {
             if (result.moves.length >= 4) break;
-            if (!words.includes(' ' + clean(m.name) + ' ')) continue;
-            const relevant = moveInteractions(m, abilityReg).filter(r => result.abilities.includes(r.name) && r.name !== 'Battle Armor');
-            const line = 'Move · ' + moveLine(m) + (relevant.length ? ' · Potential interactions: ' + relevant.map(r => r.name + ' (' + r.role + '): ' + r.effect).join('; ') + '. Rule 6: independent offensive bonuses add once.' : '');
-            if (line.length > 900 || /[<>{}|\x00-\x1f]/.test(line)) continue;
-            const proposal = (result.text || header) + '\n' + line;
-            const size = tokens(proposal);
-            if (size > budget) continue;
-            result.text = proposal; result.size = size; result.moves.push(m.name);
+            const baseMoveLine = 'Move \u00b7 ' + moveLine(m);
+            if (/[<>{}|\x00-\x1f]/.test(baseMoveLine)) continue;
+
+            const extras = [];
+            const cond = moveConditions(m);
+            if (cond.fixed) extras.push('Fixed: ' + cond.fixed);
+            if (cond.variable) extras.push('Variable: ' + cond.variable);
+            if (cond.field) extras.push('Field: ' + cond.field);
+            if (cond.secondary) extras.push('Secondary: ' + cond.secondary[0] + '% ' + cond.secondary[1] + '.');
+
+            let synAdded = 0;
+            for (const row of includedRows) {
+                if (abilityReg) {
+                    const syn = evaluateContextSynergy(m, row, abilityReg);
+                    if (syn.confirmed.length) {
+                        extras.push('Confirmed (' + row.form + '): ' + syn.confirmed.join('; '));
+                        synAdded++;
+                    }
+                    if (syn.conditional.length) {
+                        extras.push('Conditional (' + row.form + '): ' + syn.conditional.join('; '));
+                        synAdded++;
+                    }
+                }
+                const warn = reduxRestrictionWarning(row, m.name);
+                if (warn) extras.push(warn);
+            }
+
+            const fullLine = extras.length ? baseMoveLine + ' \u00b7 ' + extras.join(' | ') : baseMoveLine;
+            const candidatesToTry = [
+                { text: fullLine, syn: synAdded + (cond.fixed || cond.variable || cond.field || cond.secondary ? 1 : 0) },
+                { text: baseMoveLine, syn: 0 },
+            ];
+            for (const attempt of candidatesToTry) {
+                if (attempt.text.length > 1100 || /[<>{}|\x00-\x1f]/.test(attempt.text)) continue;
+                const proposal = (result.text || header) + '\n' + attempt.text;
+                const size = tokens(proposal);
+                if (size > budget) continue;
+                result.text = proposal;
+                result.size = size;
+                result.moves.push(m.name);
+                result.synergies += attempt.syn;
+                break;
+            }
         }
     }
     return result;

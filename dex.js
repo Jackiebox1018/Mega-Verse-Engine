@@ -759,6 +759,19 @@ export function moveInteractions(m, abilityReg = null) {
         if (target !== 'self') available('Shield Dust','Defender','Prevents the incoming secondary effect: '+effect+'.');
     }
     if (info.variable && !rows.some(r=>r.name==='Technician') && !['hex','venoshock','facade'].includes(name)) available('Technician','Attacker','Conditional: ×1.5 only if evaluated base power is 60 or less.');
+    if (damaging && type === 'rock') available('Rocky Exterior','Attacker','×1.5 damage for Rock moves.');
+    if (damaging && type === 'dark') available('Moon Spirit','Attacker','×1.3 damage for Dark moves.');
+    if (damaging && type === 'ghost') available('Ghostlight','Attacker','20% paralysis chance on damaging Ghost moves, once per move.');
+    if (damaging && type === 'fire') available('Molten Down','Attacker','Fire hits Rock super effectively instead of resisted.');
+    if (damaging && type === 'fairy') available('Scrap Taker','Attacker','Fairy hits Steel super effectively instead of resisted.');
+    if (damaging && (type === 'fire' || type === 'water')) available('Catastrophe','Attacker','Ignores adverse weather reduction and deals ×1.2 in adverse weather only.');
+    if (type === 'normal') available('Fighting Spirit','Attacker','Normal moves become Fighting with no additional power multiplier.');
+    if (clean(m.category) === 'physical' && !['body press','foul play'].includes(name) && !info.fixed) available('Spirit Bulwark','Attacker','Uses floor(0.75 × unmodified SpD) instead of Attack for ordinary physical moves.');
+    if (tags.has('self-stat-reduction') || tags.has('self-stat-changes') || ['close combat','superpower','v create','hammer arm','dragon ascent','overheat','leaf storm','draco meteor','psycho boost','fleur cannon','clanging scales','ice hammer'].includes(name)) available('Tactical Retreat','Attacker','Triggers switching when own moves reduce own stats.');
+    if (damaging && tags.has('contact')) {
+        available('Pressure Membrane','Defender','Contact attacker loses 1/16 max HP once per contact move, not per hit.');
+        available('Crispy Cream','Defender','Contact attacker has 15% burn or 15% frostbite chance; one roll per move.');
+    }
     if (Number(m.accuracy)>0 && !tags.has('accuracy-bypass')) {
         available('No Guard','Either','Bypasses normal accuracy checks; other immunities and restrictions remain.');
         if (Number(m.accuracy)<100) available('Compound Eyes','Attacker',`Base accuracy ${m.accuracy}% → ${Math.min(100,Math.round(m.accuracy*130)/100)}% before other modifiers.`);
