@@ -1,12 +1,12 @@
 {
-    "display_name": "Mega-Verse Engine",
-    "version": "0.8.3",
-    "author": "Mega-Verse Project",
-    "loading_order": 60,
-    "js": "index.js",
-    "css": "style.css",
-    "requires": [],
-    "optional": [],
-    "auto_update": false,
-    "generate_interceptor": "mveAlolaInject"
+  "display_name": "Mega-Verse Engine",
+  "version": "0.9.6",
+  "author": "Mega-Verse Project",
+  "loading_order": 60,
+  "js": "index.js",
+  "css": "style.css",
+  "requires": [],
+  "optional": [],
+  "auto_update": false,
+  "generate_interceptor": "mveAlolaInject"
 }

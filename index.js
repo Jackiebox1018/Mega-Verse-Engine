@@ -1,3 +1,5 @@
+import { abilityOptions, synergy, analyzeMove } from './synergy.js';
+import { resolveRedux, groupLearnset } from './learnsets.js';
 import { build, clear, settings, scope, registry, install, maxTokens } from './context.js';
 import {
     clean,
@@ -31,6 +33,7 @@ import {
     findMoves,
     moveLine,
     moveInteractions,
+    moveConditions,
     bundledMoveCatalog,
 } from './dex.js';
 import { cachedIds, loadForm, loadMove, warmMoveCache, getCachedMoves, clearCache, getMoveCatalog, loadMoveCatalog } from './storage.js';
@@ -142,7 +145,7 @@ function show(tab = 'alola', term = '', filter = 'search') {
         orb = make('span', null, 'mv-orb'),
         titles = make('div');
     orb.setAttribute('aria-hidden', 'true');
-    titles.append(make('small', 'ROTOM-DEX \u00b7 MVE 0.8.3'), make('h2', 'Mega-Verse Dex'));
+    titles.append(make('small', 'ROTOM-DEX \u00b7 MVE 0.9.5'), make('h2', 'Mega-Verse Dex'));
     brand.append(orb, titles);
     head.append(
         brand,
@@ -367,7 +370,8 @@ function show(tab = 'alola', term = '', filter = 'search') {
         const status = clean(m.category) === 'status';
         const z = tags.has('z-move');
         const ohko = tags.has('ohko');
-        const power = status ? 'N/A' : ohko ? 'OHKO' : m.power != null && m.power > 0 ? String(m.power) : z ? 'Variable' : '—';
+        const info = moveConditions(m);
+        const power = info.fixed ? 'Fixed' : info.variable ? 'Variable' : status ? 'N/A' : ohko ? 'OHKO' : m.power != null && m.power > 0 ? String(m.power) : z ? 'Variable' : '—';
         const accuracy = m.accuracy > 0 ? m.accuracy + '%' : status && tags.has('accuracy-bypass') ? 'No check' : z || tags.has('accuracy-bypass') ? 'Never misses' : '—';
         const stats = make('div', null, 'mv-move-stats');
         for (const [label, value] of [['Power', power], ['Accuracy', accuracy], ['PP', m.pp ?? '—']]) {
@@ -375,6 +379,8 @@ function show(tab = 'alola', term = '', filter = 'search') {
         }
         card.append(make('p', (m.category || 'Unknown category') + (m.priority ? ' · Priority ' + (m.priority > 0 ? '+' : '') + m.priority : '')), stats);
         if (m.effect) card.append(make('p', m.effect));
+        for (const value of [info.fixed,info.variable,info.field]) if (value) card.append(note(value));
+        if (info.secondary) card.append(note('Secondary effect: '+info.secondary[0]+'% '+info.secondary[1]+'.'));
         const families = ['contact','ball-bomb','pulse','multihit','fixed-multihit','powder','dance','wind','recoil','draining','drain','healing','slicing','horn','piercing','drilling','ohko','sound','biting','punching','z-move','charging','recharge'];
         const names = {'ball-bomb':'Ball / Bomb','ohko':'OHKO','z-move':'Z-Move','fixed-multihit':'Fixed multihit'};
         const chips = make('div', null, 'mv-move-chips');
@@ -386,7 +392,7 @@ function show(tab = 'alola', term = '', filter = 'search') {
         const interactions = moveInteractions(m, abilities());
         if (interactions.length) {
             const panel = make('article');
-            panel.append(make('h3', 'Potential ability interactions'), note('Conditional on active abilities and battle state. Independent offensive bonuses add under Rule 6.'));
+            panel.append(make('h3', 'Potential ability interactions'), note('Conditional on active abilities and battle state. Independent offensive bonuses add under Offense Rule.'));
             for (const role of [...new Set(interactions.map(r => r.role))]) {
                 panel.append(make('h4', role));
                 for (const row of interactions.filter(r => r.role === role)) {
@@ -579,7 +585,7 @@ function show(tab = 'alola', term = '', filter = 'search') {
             All: (r) => true,
             Changes: hasChanges,
             Passives: (r) => r.passives.length,
-            Review: (r) => !!r.review || !!r.proposal,
+            ...(rows.some((r) => r.review || r.proposal) ? { Review: (r) => !!r.review || !!r.proposal } : {}),
         };
         if (rows.some((r) => r.habitat)) options.Habitats = (r) => !!r.habitat;
         if (!full || !options[mode]) mode = 'All';
@@ -701,6 +707,125 @@ function show(tab = 'alola', term = '', filter = 'search') {
         body.scrollTop = offset;
         return q ? summary(found.filter((r) => r.passives.length)) : '';
     }
+    function synergyPanel(rows, main, passive, byMain, back, stats, types) {
+        const panel = make('article');
+        panel.append(make('h3', 'Pokémon-specific synergy'), note('Select an ability and a source-listed move. Conditional effects are not assumed active; unsupported interactions are not ruled out.'));
+        const choices = abilityOptions(main), select = make('select'), move = make('select'), result = make('div');
+        select.setAttribute('aria-label','Active main ability'); move.setAttribute('aria-label','Move');
+        for (const n of choices.length ? choices : ['']) { const o=make('option',n||'Unresolved');o.value=n;select.append(o); }
+        const names=[...new Set(rows.map(r=>r.name))].sort((a,b)=>a.localeCompare(b));
+        for(const n of names){const o=make('option',n);o.value=n;move.append(o);}
+        const run=button('Evaluate selected move',async()=>{
+            run.disabled=true; result.replaceChildren(note('Resolving move data…'));
+            const selected=select.value, name=move.value, fixed=byMain?byMain[selected]:passive;
+            try {
+                const reg=moveRegistry(), ar=abilities();
+                if(!ar||!reg) throw Error('Import the current ability and move registries first.');
+                let m=mergeMoves(reg,getCachedMoves()).get(clean(name));
+                if(!m||m.catalogOnly||!m.category||m.category==='Unresolved') {const {data}=await loadMove(name);m=mergeMoves(reg,[data]).get(clean(data.name))||data;}
+                const x=synergy(m,selected,fixed,ar);
+                result.replaceChildren(make('h3',m.name),note('Active main: '+(selected||'Unresolved')+' · Passive: '+(abilityOptions(fixed).join(' / ')||'None listed')));
+                for(const r of x.rows)result.append(make('b',r.name),note(r.effect));
+                for(const n of x.notes)result.append(note(n));
+                if(x.bonuses.length&&x.multiplier!==null)result.append(make('b','Offense Rule eligible bonus preview: ×'+x.multiplier.toFixed(2)),note(x.bonuses.map(b=>b.name+' ×'+b.value).join(' + ')+'; excludes STAB, target, critical hits and other conditions.'));
+                if(x.unknown.length)result.append(note('Unresolved ability definitions: '+x.unknown.join(', ')));
+                if(!x.rows.length&&!x.notes.length)result.append(note('No supported interaction detected; not proof of no synergy.'));
+                result.append(button('Open move details',()=>openMoveByName(name,back),'mv-quiet'));
+            }catch(e){result.replaceChildren(note(e.message));}finally{run.disabled=false;}
+        },'mv-action');
+        if(!names.length){panel.append(note('No source-listed moves available.'));return panel;}
+        panel.append(make('small','Active main ability'),select,make('small','Source-listed move'),move,run,result);
+        const bulk=make('div'), progress=make('p'), output=make('div');
+        let cancelled=false;
+        const stop=button('Stop analysis',()=>{cancelled=true;stop.disabled=true;},'mv-quiet');
+        stop.disabled=true;
+        const all=button('Analyze entire source-listed movepool',async()=>{
+            all.disabled=true; stop.disabled=false; cancelled=false; select.disabled=true;
+            output.replaceChildren(); const selected=select.value, fixed=byMain?byMain[selected]:passive;
+            const groups=new Map(), failures=[]; let done=0, cursor=0;
+            try {
+                const reg=moveRegistry(), ar=abilities();
+                if(!ar||!reg) throw Error('Import current ability and move registries first.');
+                const cached=mergeMoves(reg,getCachedMoves());
+                const worker=async()=>{
+                    while(!cancelled && cursor<names.length && panel.isConnected){
+                        const name=names[cursor++];
+                        try {
+                            let m=cached.get(clean(name));
+                            if(!m||m.catalogOnly||!m.category||m.category==='Unresolved'){
+                                const {data}=await loadMove(name); m=mergeMoves(reg,[data]).get(clean(data.name))||data;
+                            }
+                            const x=analyzeMove(m,selected,fixed,ar,stats,types);
+                            for(const g of x.groups){if(!groups.has(g))groups.set(g,[]);groups.get(g).push({name,m,x});}
+                        }catch(e){failures.push(name+': '+e.message);}
+                        done++;progress.textContent=`Resolved ${done-failures.length} / ${names.length} · ${failures.length} unavailable · ${done} attempted`;
+                    }
+                };
+                progress.textContent='Resolving moves (cached first; up to three concurrent requests)…';
+                await Promise.all([worker(),worker(),worker()]);
+                output.append(note((cancelled?'Stopped. ':'')+'Main: '+(selected||'Unresolved')+' · Passive: '+(abilityOptions(fixed).join(' / ')||'None listed')+'. Categories overlap; base-stat comparison is a heuristic, not a moveset recommendation.'));
+                for(const [g,entries] of [...groups].sort(([a],[b])=>a.localeCompare(b))){
+                    const section=make('details');section.append(make('summary',g+' · '+entries.length));
+                    for(const {name,m,x} of entries.sort((a,b)=>a.name.localeCompare(b.name))){
+                        const row=button(name,()=>openMoveByName(name,back),'mv-row mv-move');
+                        section.append(row,note([m.type,m.category,x.bonuses.length&&x.multiplier!==null?'Offense Rule ×'+x.multiplier.toFixed(2):'',...x.rows.map(r=>r.name+': '+r.effect),...x.notes,...x.unknown.map(n=>'Unresolved ability: '+n)].filter(Boolean).join(' · ')));
+                    }
+                    output.append(section);
+                }
+                if(failures.length){const section=make('details');section.append(make('summary','Unavailable moves · '+failures.length));for(const f of failures)section.append(note(f));output.append(section);}
+            }catch(e){output.append(note(e.message));}finally{all.disabled=false;stop.disabled=true;select.disabled=false;}
+        },'mv-action');
+        bulk.append(make('h3','Complete movepool analysis'),note('Analyzes unique source-listed moves, including utility. Uncached moves require PokéAPI; incomplete results are reported.'),all,stop,progress,output);panel.append(bulk);
+
+        return panel;
+    }
+    function learnsetRows(host, rows, back) {
+        for (const [method, entries] of groupLearnset(rows)) {
+            const wrap = make('details');
+            wrap.open = method === 'level-up';
+            wrap.append(make('summary', title(method) + ' · ' + entries.length));
+            for (const m of entries) {
+                const row = button('', () => openMoveByName(m.name, back), 'mv-row mv-move');
+                row.append(make('span', m.name));
+                if (method === 'level-up') row.append(make('small', m.level ? 'Lv. ' + m.level : 'Evolution / reminder (verify)'));
+                wrap.append(row);
+            }
+            host.append(wrap);
+        }
+    }
+    function reduxLearnset(r, back) {
+        const panel = make('article');
+        panel.append(make('h3', 'Redux learnset · V1.5'));
+        const entry = resolveRedux(r.form);
+        if (!entry) panel.append(note('No structured approved learnset available. Canonical inheritance disabled.'));
+        else {
+            panel.append(note((entry.inherited ? 'Pre-Mega reference. ' : '') + 'Approved source-listed moves only; acquisition and inherited permissions may require further audit.'));
+            learnsetRows(panel, entry.rows, back);
+            panel.append(synergyPanel(entry.rows, r.main, r.passive, null, back, r.stats, r.types));
+            if (entry.proposed.length) panel.append(note('Proposed egg / inherited moves (not confirmed): ' + entry.proposed.join(', ')));
+            panel.append(note(entry.restrictions), note('Redux V1.5 source UID ' + entry.sourceUid));
+        }
+        return panel;
+    }
+    function campaignLearnset(r, back) {
+        const panel = make('article');
+        panel.append(make('h3', 'Campaign learnset reference'));
+        const b = button('Load USUM baseline', async () => {
+            b.disabled = true;
+            try {
+                const form = (await catalog()).find(x => x.slug === r.slug);
+                if (!form) throw Error('No exact canonical form.');
+                const {data, source} = await loadForm(form);
+                panel.replaceChildren(make('h3', 'USUM baseline · ' + source), note('Canonical acquisition only. Campaign additions, removals and signature permissions are not fully audited.'));
+                if (!data.moves.length) panel.append(note('No exact USUM learnset available.'));
+                learnsetRows(panel, data.moves, back);
+                const p=resolved(r);
+                panel.append(synergyPanel(data.moves, [...p.main,p.hidden].filter(Boolean), r.passives, r.byMain, back, p.stats, p.types));
+            } catch(e) { panel.append(note(e.message)); b.disabled = false; }
+        }, 'mv-action');
+        panel.append(b);
+        return panel;
+    }
     function profile(r, offset) {
         search.blur();
         search.hidden = true;
@@ -733,6 +858,7 @@ function show(tab = 'alola', term = '', filter = 'search') {
                 : Array.isArray(v)
                   ? v.join(' / ')
                   : v || 'None';
+        const returnHere = () => profile(r, offset);
         function draw(compare) {
             group.replaceChildren(
                 button('UBS/UFM', () => draw(false), compare ? '' : 'mv-action'),
@@ -772,7 +898,6 @@ function show(tab = 'alola', term = '', filter = 'search') {
                     line = make('div', null, 'mv-split');
                 line.append(typePills(p.types), make('b', 'BST ' + bst(p)));
                 card.append(line, statBars(p.stats));
-                const returnHere = () => profile(r, offset);
                 for (const [k, name] of [
                     ['main', 'Main'],
                     ['hidden', 'Hidden'],
@@ -851,6 +976,7 @@ function show(tab = 'alola', term = '', filter = 'search') {
                         'mv-quiet',
                     ),
                 );
+            box.append(campaignLearnset(r, returnHere));
             box.append(button('Open Pok\u00e9API learnset', () => select('canon', r.slug), 'mv-quiet'));
             const foot = make('details');
             foot.append(
@@ -1023,6 +1149,8 @@ function show(tab = 'alola', term = '', filter = 'search') {
             card.append(pair);
         }
         start(top, make('h2', r.form), card);
+        if (r.group === 'Redux' || r.form.startsWith('Redux ')) body.append(reduxLearnset(r, returnHere));
+        else body.append(note('Form-specific learnset permissions not yet audited; no automatic inheritance.'));
         if (r.mechanic) body.append(note(r.mechanic));
         if (r.note) body.append(note(r.note));
         if (r.proposal) body.append(make('p', 'Proposed only \u00b7 ' + r.proposal, 'mv-review'));
@@ -1149,7 +1277,8 @@ function show(tab = 'alola', term = '', filter = 'search') {
                         plan.budget.toLocaleString() +
                         ' tokens' +
                         (plan.abilities.length ? ' \u00b7 +' + plan.abilities.length + ' ab' : '') +
-                        (plan.moves.length ? ' \u00b7 +' + plan.moves.length + ' mv' : ''),
+                        (plan.moves.length ? ' \u00b7 +' + plan.moves.length + ' mv' : '') +
+                        (plan.synergies ? ' \u00b7 +' + plan.synergies + ' syn' : ''),
                 ),
                 make(
                     'p',
@@ -1241,7 +1370,7 @@ function show(tab = 'alola', term = '', filter = 'search') {
         }
         body.append(
             note(
-                'Pins come first. Up to 3 pins and 4 profiles total. Custom/modified abilities auto-link; moves inject from the Move Registry and cached USUM moves (common single-word moves require a battle cue like \u201cused Protect\u201d).',
+                'Pins come first. Up to 3 pins and 4 profiles total. Custom/modified abilities auto-link; baseline abilities still inform move synergy without burning standalone tokens. Moves prioritize campaign overrides and recency (common single-word moves require a battle cue like \u201cused Protect\u201d). Confirmed vs. conditional battle states are kept separate.',
             ),
         );
         display();
@@ -1833,3 +1962,7 @@ mount();
 warmMoveCache();
 install(ctx, database, abilities, moveRegistry, getCachedMoves);
 ctx().eventSource.on(ctx().event_types.APP_READY, mount);
+
+// MVC read-only integration contract (development preview).
+import {createProvider} from './provider.js';
+globalThis.MVEDataProvider = createProvider({database, abilities, moves:moveRegistry, rawMoves:()=>{const raw=ctx().accountStorage.getItem(moveKey);return raw?JSON.parse(raw):null;}});
